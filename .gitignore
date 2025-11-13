@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+*.sqlite
+*.db
+
+# Logs & runtime data
+logs/
+*.log
+*.pid
+
+# Blocklists
+blocklists/*.txt
+!blocklists/sample.txt  # keep a placeholder example
+
+# Dashboard cache
+dashboard/__pycache__/
+dashboard/static/generated/
+dashboard/*.cache
+
+# Raspberry Pi OS related
+*.img
+*.iso
+*.img.zip
+bootcode.bin
+start*.elf
+fixup*.dat
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE / editors
+.vscode/
+.idea/
+
+# Environment files
+.env
+*.env
+
+# Temporary / test
+tmp/
+temp/
+test-output/
