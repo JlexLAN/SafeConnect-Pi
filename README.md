@@ -1,43 +1,90 @@
-# PhishBox
+# SafeConnect-Pi  
+### A Raspberry Pi Network Filter for Protecting Children Online
 
-**PhishBox** is a plug-and-play phishing analysis and detection system developed for the Open University TM470 project.
-
-It runs as a self-contained local device (Raspberry Pi or VM) that analyses `.eml` email files and detects phishing-related DNS or HTTP/SNI traffic on the local network.
-
----
-
-## Features
-- Python-based offline email analysis (Flask / Streamlit)
-- Local dashboard with results stored in SQLite
-- Passive network alert parsing (Suricata / Zeek sample data)
-- Safe testing with synthetic datasets
+SafeConnect-Pi is a lightweight, privacy-respecting network filtering system designed to help parents, guardians, and small schools protect children online.  
+The system runs on a Raspberry Pi and combines DNS-based content filtering, malicious-site blocking, and a local activity dashboard, all without sending any data to external cloud services.
 
 ---
 
-## Getting Started
-### Prerequisites
-- Python 3.10+
-- Git
-- (optional) Raspberry Pi 4 or Ubuntu VM
+## 🚸 Project Purpose
+Children increasingly use internet-connected devices with limited adult supervision. Many families lack the tools needed to block harmful websites, chat rooms, or phishing attempts.  
+SafeConnect-Pi provides an affordable, transparent, and local solution to improve online safety.
 
-### Installation
-```bash
-git clone https://github.com/JlexLAN/cyber-data-hub.git
-cd cyber-data-hub
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+---
 
-Run
-python app.py
-# or
-streamlit run phishbox_streamlit.py
-Open http://127.0.0.1:5000
+## ✨ Core Features (MVP)
+- DNS-based filtering using curated family-safe, malware, phishing, and ad-block lists  
+- Local dashboard (Flask/Streamlit) showing:
+  - Allowed vs blocked requests  
+  - Top domains  
+  - Device activity  
+- “Study Mode” / Internet pause feature  
+- Per-device or age-based profile policies  
+- Blocking of unsafe chat rooms and social media platforms  
+- Privacy-preserving: logs stored locally, no cloud upload  
+- Raspberry Pi 4/5 compatible
 
+---
 
-Project Context
-This project forms part of my final Open University module TM470 – The Computing and IT Project, within the Cyber Security pathway.
+## 🔧 Tech Stack
+- **Hardware:** Raspberry Pi 5 (4GB+)  
+- **DNS Filtering:** Pi-hole / dnsmasq / AdGuard Home  
+- **Backend:** Python 3  
+- **Dashboard:** Flask or Streamlit  
+- **Database:** SQLite (local-only)  
+- **Blocklists:** StevenBlack, oisd, PhishTank, URLHaus etc... 
+- **Optional:** Grafana for extended visualisation
 
-Author
-John Lanigan
+---
 
+## 🧩 Project Structure (planned)
+```
+SafeConnect-Pi/
+│
+├── dashboard/         # Flask/Streamlit web UI
+├── dns-config/        # Pi-hole, dnsmasq or AdGuard configs
+├── blocklists/        # Local and custom blocklists
+├── scripts/           # Maintenance, updates, utilities
+├── data/              # SQLite DB, anonymised logs
+├── tests/             # Synthetic traffic & evaluation scripts
+└── docs/              # TM470 documentation, diagrams, notes
+```
+
+---
+
+## 🚀 Getting Started (development mode)
+1. Clone the repository:
+   
+   git clone https://github.com/<your-username>/SafeConnect-Pi.git
+   
+2. Install dependencies:
+   
+   pip install -r requirements.txt
+   
+3. Run the dashboard:
+   
+   python dashboard/app.py
+  
+
+Pi setup scripts will be added later in the project timeline.
+
+---
+
+## 🧪 Testing
+Testing will be performed using:
+- Synthetic DNS traffic  
+- Safe phishing/malware sample domains  
+- Local-only device activity  
+- Latency and performance benchmarking  
+
+All testing is performed **in an isolated environment** in compliance with Open University ethical guidelines.
+
+---
+
+## 📜 Licence
+Open-source licence will be added once the project direction is finalised.
+
+---
+
+## 📘 TM470 Note
+This project forms part of my Open University TM470 final-year project and is designed to demonstrate practical implementation, security awareness, network design, and ethical considerations in a real-world child-safety context.
