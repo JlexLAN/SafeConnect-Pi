@@ -17,6 +17,9 @@ QUERY_RE = re.compile(
 REPLY_RE = re.compile(
     r"^(?P<ts>\w+\s+\d+\s+\d+:\d+:\d+)\s+dnsmasq\[\d+\]:\s+reply\s+(?P<domain>\S+)\s+is\s+(?P<response>\S+)"
 )
+CONFIG_RE = re.compile(
+    r"^(?P<ts>\w+\s+\d+\s+\d+:\d+:\d+)\s+dnsmasq\[\d+\]:\s+config\s+(?P<domain>\S+)\s+is\s+(?P<answer>\S+)"
+)
 
 def init_db(conn: sqlite3.Connection) -> None:
     # Table created
@@ -77,6 +80,26 @@ def main() -> None:
                 conn.execute(
                     """
                     INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, response_ip)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (q_ts, client, qtype, domain, action, response),
+                )
+                inserted += 1
+            
+            m_c = CONFIG_RE.match(line)
+            if m_c:
+                ts = m_c.group("ts")
+                domain = m_c.group("domain").rstrip(".")
+                response = m_c.group("response")
+                if domain not in last_query:
+                    continue
+
+                q_ts, client, qtype = last_query[domain]
+                action = "blocked" if response == "0.0.0.0" else "allowed"
+
+                conn.execute(
+                    """
+                    INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, answer_ip)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """,
                     (q_ts, client, qtype, domain, action, response),
