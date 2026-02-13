@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 
 LOG_PATH = Path("/var/log/dnsmasq.log")
-DB_PATH = Path.home() / "safeconnect-pi" / "dns_logs.db"
+DB_PATH = Path("/var/lib/safeconnect/dns_logs.db")
 
 # Example log lines:
 # Feb 13 11:22:41 dnsmasq[1522]: query[A] google.com from 192.168.220.134
