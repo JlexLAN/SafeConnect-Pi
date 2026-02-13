@@ -18,7 +18,7 @@ REPLY_RE = re.compile(
     r"^(?P<ts>\w+\s+\d+\s+\d+:\d+:\d+)\s+dnsmasq\[\d+\]:\s+reply\s+(?P<domain>\S+)\s+is\s+(?P<response>\S+)"
 )
 CONFIG_RE = re.compile(
-    r"^(?P<ts>\w+\s+\d+\s+\d+:\d+:\d+)\s+dnsmasq\[\d+\]:\s+config\s+(?P<domain>\S+)\s+is\s+(?P<answer>\S+)"
+    r"^(?P<ts>\w+\s+\d+\s+\d+:\d+:\d+)\s+dnsmasq\[\d+\]:\s+config\s+(?P<domain>\S+)\s+is\s+(?P<response>\S+)"
 )
 
 def init_db(conn: sqlite3.Connection) -> None:
@@ -99,7 +99,7 @@ def main() -> None:
 
                 conn.execute(
                     """
-                    INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, answer_ip)
+                    INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, response_ip)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """,
                     (q_ts, client, qtype, domain, action, response),
