@@ -14,7 +14,7 @@ SafeConnect-Pi provides an affordable, transparent, and local solution to improv
 
 ## ✨ Core Features (MVP)
 - DNS-based filtering using curated family-safe, malware, phishing, and ad-block lists  
-- Local dashboard (Flask/HTML/CSS) showing:
+- Local dashboard (Flask/Streamlit) showing:
   - Allowed vs blocked requests  
   - Top domains  
   - Device activity  
@@ -27,11 +27,11 @@ SafeConnect-Pi provides an affordable, transparent, and local solution to improv
 ---
 
 ## 🔧 Tech Stack
-- **Hardware:** Raspberry Pi 4 (4GB+)  
-- **DNS Filtering:** dnsmasq  
+- **Hardware:** Raspberry Pi 5 (4GB+)  
+- **DNS Filtering:** Pi-hole / dnsmasq / AdGuard Home  
 - **Backend:** Python 3  
-- **Dashboard:** Flask /HTML-CSS 
-- **Database:** SQLite3 (local-only)  
+- **Dashboard:** Flask or Streamlit  
+- **Database:** SQLite (local-only)  
 - **Blocklists:** StevenBlack, oisd, PhishTank, URLHaus etc... 
 - **Optional:** Grafana for extended visualisation
 
@@ -41,11 +41,11 @@ SafeConnect-Pi provides an affordable, transparent, and local solution to improv
 ```
 SafeConnect-Pi/
 │
-├── dashboard/         # Flask web UI
-├── dns-config/        # dnsmasq configs
+├── dashboard/         # Flask/Streamlit web UI
+├── dns-config/        # Pi-hole, dnsmasq or AdGuard configs
 ├── blocklists/        # Local and custom blocklists
 ├── scripts/           # Maintenance, updates, utilities
-├── data/              # SQLite3 DB, anonymised logs
+├── data/              # SQLite DB, anonymised logs
 ├── tests/             # Synthetic traffic & evaluation scripts
 └── docs/              # TM470 documentation, diagrams, notes
 ```
