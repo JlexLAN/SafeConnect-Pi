@@ -138,7 +138,7 @@ def main():
     print("Queries seen:", queries_seen)
     print("Replies/config seen:", answers_seen)
 
-    print("Inserted {inserted} events into {DB_PATH} (skipped {skipped} lines)")
+    print(f"Inserted {inserted} events into {DB_PATH} (skipped {skipped} lines)")
 
 
 
