@@ -126,6 +126,7 @@ def main():
                 )
 
                 inserted += 1
+                del last_query[domain] 
                 continue
 
             # Everything else is ignored (forwarded/cached/etc.)
