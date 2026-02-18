@@ -7,18 +7,10 @@ LOG_PATH = Path("/var/log/dnsmasq.log")
 DB_PATH = Path("/var/lib/safeconnect/dns_logs.db")
 
 # Notes:
-# - dnsmasq log lines are pretty consistent, so we can pull fields out with regex.
-# - I only handle the lines I need for the project: query, reply and config.
-# - forwarded/cached/etc. are ignored for now.
-#
-# Example lines seen on my VM:
-# Feb 13 11:22:41 dnsmasq[1522]: query[A] google.com from 192.168.220.134
-# Feb 13 11:22:41 dnsmasq[1522]: reply google.com is 216.58.215.142
-# Feb 13 11:22:41 dnsmasq[1522]: config example.com is 0.0.0.0
-#
-# I tested the regex patterns against a handful of sample lines from my VM logs
-# to make sure the capture groups were correct. I kept them fairly direct (one per
-# line type) so they’re easy to understand.
+# Only handling query/reply/config for now (enough for the PoC).
+# Other dnsmasq lines (forwarded/cached/etc.) are ignored.
+# Regex patterns were tested with a few real lines using regex101.
+
 
 QUERY_RE_TEXT = (
     r"^(?P<ts>\w+\s+\d+\s+\d+:\d+:\d+)\s+"
@@ -62,36 +54,22 @@ def init_db(conn):
     )
     conn.commit()
 
-
-def insert_event(conn, q_ts, client, qtype, domain, response):
-    """
-    Insert a single DNS event row.
-    Action is derived from the response (0.0.0.0 => blocked, otherwise allowed).
-    """
-    action = "blocked" if response == "0.0.0.0" else "allowed"
-    conn.execute(
-        """
-        INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, response_ip)
-        VALUES (?, ?, ?, ?, ?, ?)
-        """,
-        (q_ts, client, qtype, domain, action, response),
-    )
-    return action
-
-
 def main():
     if not LOG_PATH.exists():
-        raise SystemExit(f"Log file not found: {LOG_PATH}")
+        print("Log file not found:", LOG_PATH)
+        return
+    print("[*]Reading:", LOG_PATH)
+    print("[*]Writing to DB:", DB_PATH)
 
     try:
         conn = sqlite3.connect(DB_PATH)
     except sqlite3.Error as e:
-        raise SystemExit(f"Could not open database {DB_PATH}: {e}")
+        print("Could not open database:", DB_PATH)
+        print("SQLite error:", e)
+        return
 
     init_db(conn)
 
-    # Keep last seen query per domain so a later reply/config line can be attached to it.
-    # (Simple approach: good enough for a PoC on a home network.)
     last_query = {}  # domain -> (timestamp, client_ip, query_type)
 
     inserted = 0
@@ -103,45 +81,48 @@ def main():
             if not line:
                 continue
 
-            m_q = QUERY_RE.match(line)
-            if m_q:
-                
-                ts = m_q.group("ts")
-                qtype = m_q.group("qtype")
-                domain = m_q.group("domain").rstrip(".")
-                client = m_q.group("client")
+            m_query = QUERY_RE.match(line)
+            if m_query:
+                queries_seen += 1
+                ts = m_query.group("ts")
+                qtype = m_query.group("qtype")
+                domain = m_query.group("domain").rstrip(".")
+                client = m_query.group("client")
 
                 last_query[domain] = (ts, client, qtype)
                 continue
 
-            # reply and config lines both contain: "<domain> is <ip>"
-            m_r = REPLY_RE.match(line)
-            if m_r:
+            # reply + config are basically the same for this project:
+            # we just care about "<domain> is <ip>"
+            m_reply = REPLY_RE.match(line)
+            m_config = None if m_reply else CONFIG_RE.match(line)
 
-                domain = m_r.group("domain").rstrip(".")
-                response = m_r.group("response")
+            if m_reply or m_config:
+                answers_seen += 1
+                m2 = m_reply if m_reply else m_config
 
-                if domain not in last_query:
-                    skipped += 1
-                    continue
-
-                q_ts, client, qtype = last_query[domain]
-                insert_event(conn, q_ts, client, qtype, domain, response)
-                inserted += 1
-                continue
-
-            m_c = CONFIG_RE.match(line)
-            if m_c:
-
-                domain = m_c.group("domain").rstrip(".")
-                response = m_c.group("response")
+                domain = m2.group("domain").rstrip(".")
+                response = m2.group("response")
 
                 if domain not in last_query:
                     skipped += 1
                     continue
 
                 q_ts, client, qtype = last_query[domain]
-                insert_event(conn, q_ts, client, qtype, domain, response)
+
+                if response == "0.0.0.0":
+                    action = "blocked"
+                else:
+                    action = "allowed"
+
+                conn.execute(
+                    """
+                    INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, response_ip)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (q_ts, client, qtype, domain, action, response),
+                )
+
                 inserted += 1
                 continue
 
@@ -151,7 +132,12 @@ def main():
     conn.commit()
     conn.close()
 
-    print(f"Inserted {inserted} events into {DB_PATH} (skipped {skipped} lines)")
+    print("[+] Done")
+    print("Queries seen:", queries_seen)
+    print("Replies/config seen:", answers_seen)
+
+    print("Inserted {inserted} events into {DB_PATH} (skipped {skipped} lines)")
+
 
 
 if __name__ == "__main__":
