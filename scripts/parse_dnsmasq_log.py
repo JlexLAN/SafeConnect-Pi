@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hashlib
 import re
 import sqlite3
 from pathlib import Path
@@ -49,6 +50,7 @@ def init_db(conn):
             domain TEXT NOT NULL,
             action TEXT NOT NULL,
             response_ip TEXT
+            event_key TEXT
         );
         """
     )
@@ -117,15 +119,26 @@ def main():
                 else:
                     action = "allowed"
 
+                # Build a stable key so re-processing the same log lines doesn't create duplicates.
+                raw_key = f"{q_ts}|{client}|{qtype}|{domain}|{action}|{response}"
+                event_key = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+                before = conn.total_changes
                 conn.execute(
                     """
-                    INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, response_ip)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT OR IGNORE INTO dns_events
+                    (timestamp, client_ip, query_type, domain, action, response_ip, event_key)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (q_ts, client, qtype, domain, action, response),
+                    (q_ts, client, qtype, domain, action, response, event_key),
                 )
+                after = conn.total_changes
 
-                inserted += 1
+                if after > before:
+                    inserted += 1
+                else:
+                    skipped += 1  # duplicate ignored
+
                 del last_query[domain] 
                 continue
 
