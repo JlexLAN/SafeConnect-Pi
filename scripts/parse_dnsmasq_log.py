@@ -74,6 +74,8 @@ def main():
 
     inserted = 0
     skipped = 0
+    queries_seen = 0
+    answers_seen = 0
 
     with LOG_PATH.open("r", encoding="utf-8", errors="replace") as f:
         for raw_line in f:
