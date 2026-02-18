@@ -54,6 +54,10 @@ def init_db(conn):
         );
         """
     )
+    # Unique index prevents duplicates across repeated parser runs.
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_dns_events_event_key ON dns_events(event_key);"
+    )
     conn.commit()
 
 def main():
@@ -69,6 +73,10 @@ def main():
         print("Could not open database:", DB_PATH)
         print("SQLite error:", e)
         return
+    
+    # Small performance + reliability improvement (useful once dashboard reads while parser writes)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
 
     init_db(conn)
 
@@ -123,8 +131,7 @@ def main():
                 raw_key = f"{q_ts}|{client}|{qtype}|{domain}|{action}|{response}"
                 event_key = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
 
-                before = conn.total_changes
-                conn.execute(
+                cur = conn.execute(
                     """
                     INSERT OR IGNORE INTO dns_events
                     (timestamp, client_ip, query_type, domain, action, response_ip, event_key)
@@ -132,14 +139,13 @@ def main():
                     """,
                     (q_ts, client, qtype, domain, action, response, event_key),
                 )
-                after = conn.total_changes
-
-                if after > before:
+                if cur.rowcount == 1:
                     inserted += 1
                 else:
                     skipped += 1  # duplicate ignored
 
-                del last_query[domain] 
+                # Prevent last_query growing indefinitely
+                del last_query[domain]
                 continue
 
             # Everything else is ignored (forwarded/cached/etc.)
