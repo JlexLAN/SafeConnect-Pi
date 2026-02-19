@@ -38,7 +38,7 @@ def stats():
         "blocked": blocked
     })
 
-app.route("/top-domains")
+@app.route("/top-domains")
 def top_domains():
     conn = get_db_connection()
     rows = conn.execute(
