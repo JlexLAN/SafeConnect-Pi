@@ -1,0 +1,4 @@
+# Example blocklist for SafeConnect-Pi
+example.com
+badexample.test
+

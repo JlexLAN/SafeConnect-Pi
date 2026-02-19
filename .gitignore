@@ -16,9 +16,7 @@ logs/*
 *.log
 *.pid
 
-# Blocklists
-blocklists/*.txt
-!blocklists/sample.txt  # keep a placeholder example
+
 
 # Dashboard cache
 dashboard/static/generated/
