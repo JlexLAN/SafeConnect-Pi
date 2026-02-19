@@ -12,7 +12,7 @@ def get_db_connection():
 
 @app.route("/")
 def home():
-    return "SafeConnect-Pi Dashboard Backend Running"
+    return "SafeConnect-Pi Dashboard Backend Running\n"
 
 @app.route("/stats")
 def stats():
@@ -37,6 +37,49 @@ def stats():
         "allowed": allowed,
         "blocked": blocked
     })
+
+app.route("/top-domains")
+def top_domains():
+    conn = get_db_connection()
+    rows = conn.execute(
+        """
+        SELECT domain, COUNT(*) AS hits
+        FROM dns_events
+        GROUP BY domain
+        ORDER BY hits DESC
+        LIMIT 10;
+        """
+    ).fetchall()
+    conn.close()
+
+    data = [{"domain": r["domain"], "hits": r["hits"]} for r in rows]
+    return jsonify(data)
+
+@app.route("/recent")
+def recent():
+    conn = get_db_connection()
+    rows = conn.execute(
+        """
+        SELECT id, timestamp, client_ip, domain, action, response_ip
+        FROM dns_events
+        ORDER BY id DESC
+        LIMIT 20;
+        """
+    ).fetchall()
+    conn.close()
+
+    data = [
+        {
+            "id": r["id"],
+            "timestamp": r["timestamp"],
+            "client_ip": r["client_ip"],
+            "domain": r["domain"],
+            "action": r["action"],
+            "response_ip": r["response_ip"],
+        }
+        for r in rows
+    ]
+    return jsonify(data)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
