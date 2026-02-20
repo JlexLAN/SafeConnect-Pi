@@ -1,4 +1,4 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template
 import sqlite3
 
 DB_PATH = "/var/lib/safeconnect/dns_logs.db"
@@ -80,6 +80,10 @@ def recent():
         for r in rows
     ]
     return jsonify(data)
+
+@app.route("/dashboard")
+def dashboard():
+    return render_template("dashboard.html")
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
