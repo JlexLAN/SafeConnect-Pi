@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SafeConnect-Pi Dashboard</title>
+
+  <!-- Local preview paths (Live Server) -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+  <div class="page">
+    <!-- HEADER BAR -->
+    <header class="topbar box">
+      <div class="brand">SafeConnect-<span class="brand-accent">Pi</span></div>
+      <div class="title">Local DNS Protection Dashboard</div>
+      <div class="mode">Mode: <strong id="modeText">DNS Filtering</strong></div>
+      <div class="refresh">Last refresh: <span id="lastRefresh">--</span></div>
+    </header>
+
+    <main class="grid" role="main">
+      <!-- LEFT TOP: DNS ACTIVITY OVERVIEW -->
+      <section class="box dns-overview" aria-labelledby="dnsOverviewTitle">
+        <h2 id="dnsOverviewTitle">DNS Activity Overview</h2>
+        <div class="subheading">Top Queried Domains:</div>
+
+        <div class="bars" id="topDomainsBars" aria-live="polite">
+          <div class="muted">Loading…</div>
+        </div>
+      </section>
+
+      <!-- RIGHT TOP: QUERIES (RECENT) + STATUS BOXES -->
+      <section class="right-top" aria-label="Recent queries and status">
+        <div class="box queries-recent" aria-labelledby="queriesRecentTitle">
+          <h2 id="queriesRecentTitle">Queries (recent)</h2>
+          <pre id="recentQueriesText" aria-live="polite">Loading…</pre>
+        </div>
+
+        <div class="status-column" aria-label="System status">
+          <div class="box status-box" aria-labelledby="blockedStatusTitle">
+            <h2 id="blockedStatusTitle">Blocked Status</h2>
+            <div class="status-value ok" id="blockedStatus">Enabled</div>
+          </div>
+
+          <div class="box status-box" aria-labelledby="dnsStatusTitle">
+            <h2 id="dnsStatusTitle">DNS Status</h2>
+            <div class="status-value ok" id="dnsStatus">OK</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEFT MID: ACTIVE NETWORK DEVICES (placeholder for later) -->
+      <section class="box devices" aria-labelledby="devicesTitle">
+        <h2 id="devicesTitle">Active Network Devices</h2>
+
+        <div class="tableWrap" aria-label="Active devices table">
+          <table>
+            <thead>
+              <tr>
+                <th>IP Address</th>
+                <th>Hostname</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="devicesBody">
+              <tr><td class="muted">192.168.x.x</td><td class="muted">e.g. Desktop 1</td><td class="muted">Active</td></tr>
+              <tr><td class="muted">192.168.x.x</td><td class="muted">e.g. HomeTablet</td><td class="muted">Active</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="note muted">Device discovery is a later phase (optional).</div>
+      </section>
+
+      <!-- RIGHT MID: BLOCKED (RECENT) -->
+      <section class="box blocked-recent" aria-labelledby="blockedRecentTitle">
+        <h2 id="blockedRecentTitle">Blocked (recent)</h2>
+
+        <div class="tableWrap" aria-label="Recently blocked table">
+          <table>
+            <thead>
+              <tr>
+                <th>Domain</th>
+                <th>Device IP</th>
+                <th>Block Category</th>
+                <th>Why blocked?</th>
+              </tr>
+            </thead>
+            <tbody id="blockedRecentBody" aria-live="polite">
+                <tr>
+                <td class="muted">www.example.com</td>
+                <td class="muted">192.168.x.x</td>
+                <td class="muted">Phishing</td>
+                <td class="muted">--</td>
+            </tr>
+            <!-- Test rows to force overflow -->
+            <tr><td>test1.com</td><td>192.168.1.5</td><td>Malware</td><td>DNS rule</td></tr>
+            <tr><td>test2.com</td><td>192.168.1.7</td><td>Adult</td><td>Category block</td></tr>
+            <tr><td>test3.com</td><td>192.168.1.9</td><td>Phishing</td><td>Blacklist</td></tr>
+            <tr><td>test4.com</td><td>192.168.1.11</td><td>Malware</td><td>DNS rule</td></tr>
+            <tr><td>test5.com</td><td>192.168.1.14</td><td>Adult</td><td>Category block</td></tr>
+            <tr><td>test6.com</td><td>192.168.1.16</td><td>Phishing</td><td>Blacklist</td></tr>
+            <tr><td>test7.com</td><td>192.168.1.18</td><td>Malware</td><td>DNS rule</td></tr>
+            <tr><td>test8.com</td><td>192.168.1.20</td><td>Adult</td><td>Category block</td></tr>
+            <tr><td>test9.com</td><td>192.168.1.22</td><td>Phishing</td><td>Blacklist</td></tr>
+            <tr><td>test10.com</td><td>192.168.1.24</td><td>Malware</td><td>DNS rule</td></tr>
+            <tr><td>test11.com</td><td>192.168.1.26</td><td>Adult</td><td>Category block</td></tr>
+            <tr><td>test12.com</td><td>192.168.1.28</td><td>Phishing</td><td>Blacklist</td></tr>
+            <tr><td>test13.com</td><td>192.168.1.30</td><td>Malware</td><td>DNS rule</td></tr>
+            <tr><td>test14.com</td><td>192.168.1.32</td><td>Adult</td><td>Category block</td></tr>
+            <tr><td>test15.com</td><td>192.168.1.34</td><td>Phishing</td><td>Blacklist</td></tr>
+            <tr><td class="muted">--</td><td class="muted">--</td><td class="muted">--</td><td class="muted">--</td>
+            </tr>
+            <tr>
+                <td class="muted">--</td><td class="muted">--</td><td class="muted">--</td><td class="muted">--</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- BOTTOM LEFT: BLOCKED ACTIVITY SUMMARY -->
+      <section class="box blocked-summary" aria-labelledby="blockedSummaryTitle">
+        <h2 id="blockedSummaryTitle">Blocked Activity Summary</h2>
+        <div class="summary-row">
+          <span>Blocked today:</span>
+          <strong id="blockedToday">--</strong>
+        </div>
+        <div class="summary-row">
+          <span>Most blocked domain:</span>
+          <strong id="mostBlockedDomain">--</strong>
+        </div>
+      </section>
+
+      <!-- BOTTOM RIGHT: SYSTEM NOTICES -->
+      <section class="box notices" aria-labelledby="noticesTitle">
+        <h2 id="noticesTitle">System Notices</h2>
+        <ul>
+          <li>No Alerts</li>
+          <li>Blocklist status: <span class="muted">--</span></li>
+          <li>Last update: <span class="muted">--</span></li>
+        </ul>
+      </section>
+    </main>
+
+    <!-- FOOTER BAR -->
+    <footer class="footer box">
+      <div>SafeConnect-Pi</div>
+      <div>Prototype Dashboard</div>
+      <div>Static Status View</div>
+    </footer>
+  </div>
+
+  <!-- Local preview paths (Live Server) -->
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
