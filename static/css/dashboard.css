@@ -99,8 +99,21 @@ h2 {
 .subheading { padding: 6px 12px; font-size: 13px; }
 
 /* DNS Overview bars */
-.dns-overview { padding-bottom: 10px; }
-.bars { padding: 6px 12px 12px; display: grid; gap: 10px; }
+.dns-overview { 
+  padding-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+ }
+
+.bars { 
+  padding: 6px 12px 12px; 
+  display: grid; 
+  gap: 10px;
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+ }
 
 .bar-row { display: grid; grid-template-columns: 160px 1fr 50px; align-items: center; gap: 10px; }
 .bar-label { font-size: 13px; }

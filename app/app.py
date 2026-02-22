@@ -1,9 +1,51 @@
 from flask import Flask, jsonify, render_template
 import sqlite3
+import os
 
-DB_PATH = "/var/lib/safeconnect/dns_logs.db"
 
-app = Flask(__name__)
+DB_PATH = os.environ.get("SAFECONNECT_DB", "data/dns_logs.db")
+
+app = Flask(
+    __name__,
+    template_folder="../templates",
+    static_folder="../static"
+)
+
+def ensure_dev_data():
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+
+    # Create table if not exists
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS dns_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        timestamp TEXT,
+        client_ip TEXT,
+        query_type TEXT,
+        domain TEXT,
+        action TEXT,
+        response_ip TEXT
+    )
+    """)
+
+    # Check if table empty
+    count = cur.execute("SELECT COUNT(*) FROM dns_events").fetchone()[0]
+
+    if count == 0:
+        print("[DEV] Seeding test data...")
+        cur.executemany("""
+        INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, response_ip)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """, [
+            ("2026-02-20 12:00:00", "192.168.0.10", "A", "google.com", "allowed", "142.251.142.142"),
+            ("2026-02-20 12:00:10", "192.168.0.11", "A", "youtube.com", "allowed", "142.250.200.14"),
+            ("2026-02-20 12:00:15", "192.168.0.15", "A", "adult-test.example", "blocked", "0.0.0.0"),
+            ("2026-02-20 12:00:20", "192.168.0.21", "A", "phish-test.example", "blocked", "0.0.0.0"),
+            ("2026-02-20 12:00:25", "192.168.0.10", "A", "google.com", "allowed", "142.251.142.142"),
+        ])
+
+    conn.commit()
+    conn.close()
 
 def get_db_connection():
     conn = sqlite3.connect(DB_PATH)
@@ -85,5 +127,8 @@ def recent():
 def dashboard():
     return render_template("dashboard.html")
 
+
+
 if __name__ == "__main__":
+    ensure_dev_data()
     app.run(host="0.0.0.0", port=5000)
