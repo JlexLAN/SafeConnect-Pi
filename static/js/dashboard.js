@@ -18,96 +18,134 @@ function setLastRefresh() {
   });
 }
 
+function setDnsStatus(ok, msg) {
+  const el = document.getElementById("dnsStatus");
+  if (!el) return;
+
+  el.textContent = msg || (ok ? "OK" : "API DOWN");
+  el.classList.remove("ok", "bad");
+  el.classList.add(ok ? "ok" : "bad");
+}
+
+// Track whether the last refresh cycle had any failures
+let lastCycleHadFailure = false;
+
+function markFailure() {
+  lastCycleHadFailure = true;
+}
+
 async function loadStats() {
-  const res = await fetch("/stats");
-  const data = await res.json();
+  try {
+    const res = await fetch("/stats");
+    if (!res.ok) throw new Error(`/stats HTTP ${res.status}`);
+    const data = await res.json();
 
-  const blockedEl = document.getElementById("blockedToday");
-  if (blockedEl) {
-    blockedEl.textContent = data.blocked;
+    const blockedEl = document.getElementById("blockedToday");
+    if (blockedEl) blockedEl.textContent = data.blocked;
+    
+    const mostBlockedEl = document.getElementById("mostBlockedDomain");
+    if (mostBlockedEl && mostBlockedEl.textContent === "(loading...)") {
+      mostBlockedEl.textContent = "--";
+    }
+  } catch (err) {
+    markFailure();
+    const blockedEl = document.getElementById("blockedToday");
+    if (blockedEl) blockedEl.textContent = "--";
   }
-
-  const mostBlockedEl = document.getElementById("mostBlockedDomain");
-  if (mostBlockedEl) {
-    mostBlockedEl.textContent = "(loading...)";
-  }
-  setLastRefresh();
 }
 
 async function loadTopDomains() {
-  const res = await fetch("/top-domains");
-  const data = await res.json();
+  try {
+    const res = await fetch("/top-domains");
+    if (!res.ok) throw new Error(`/top-domains HTTP ${res.status}`);
+    const data = await res.json();
 
-  const barsEl = document.getElementById("topDomainsBars");
-  if (!barsEl) return;
+    const barsEl = document.getElementById("topDomainsBars");
+    if (!barsEl) return;
 
-  if (!data.length) {
-    barsEl.innerHTML = `<div class="muted">No domain data yet.</div>`;
-    return;
+    if (!data.length) {
+      barsEl.innerHTML = `<div class="muted">No domain data yet.</div>`;
+      return;
+    }
+    barsEl.innerHTML = "";
+
+    //Find the highest hit count for proportional scaling
+    const maxHits = Math.max(...data.map(item => item.hits), 1);
+
+    data.forEach(item => {
+      const percentage = Math.round((item.hits / maxHits) * 100);
+
+      const row = document.createElement("div");
+      row.className = "bar-row";
+
+      row.innerHTML = `
+        <div class="bar-label">${item.domain}</div>
+        <div class="bar">
+          <div class="bar-fill" style="width:${percentage}%"></div>
+        </div>
+        <div class="bar-count">${item.hits}</div>
+      `;
+
+      barsEl.appendChild(row);
+    });
+  } catch (err) {
+    markFailure();
+    const barsEl = document.getElementById("topDomainBars");
+    if (barsEl) barsEl.innerHTML = `<div class="muted">API unavailable</div>`;
   }
-
-  //Clear existing content
-  barsEl.innerHTML = "";
-
-  //Find the highest hit count for proportional scaling
-  const maxHits = Math.max(...data.map(item => item.hits));
-
-  data.forEach(item => {
-    const percentage = Math.round((item.hits / maxHits) * 100);
-
-    const row = document.createElement("div");
-    row.className = "bar-row";
-
-    row.innerHTML = `
-      <div class="bar-label">${item.domain}</div>
-      <div class="bar">
-        <div class="bar-fill" style="width:${percentage}%"></div>
-      </div>
-      <div class="bar-count">${item.hits}</div>
-    `;
-
-    barsEl.appendChild(row);
-  });
 }
 
 async function loadRecent() {
-  const res = await fetch("/recent");
-  const data = await res.json();
+  try {
+    const res = await fetch("/recent");
+    if (!res.ok) throw new Error(`/recent HTTP ${res.status}`);
+    const data = await res.json();
 
-  const preEl = document.getElementById("recentQueriesText");
-  if (!preEl) return;
+    const preEl = document.getElementById("recentQueriesText");
+    if (!preEl) return;
 
-  if (!data.length) {
-    preEl.textContent = "No recent DNS events.";
-    return;
+    if (!data.length) {
+      preEl.textContent = "No recent DNS events.";
+      renderBlockedTableAndSummary([]); // clears table + summary cleanly
+      return;
     }
 
-  const W_TS = 19;   // "YYYY-MM-DD HH:MM:SS"
-  const W_IP = 13;   // fits 192.168.0.100
-  const W_DOMAIN = 28;
-  const W_ACTION = 7;
 
-  const header =
-  `${"Timestamp".padEnd(W_TS)} ` +  
-  `${"Client IP".padEnd(W_IP)} ` + 
-  `${"Domain".padEnd(W_DOMAIN)} ` + 
-  `${"Action".padEnd(W_ACTION)}\n` +
-  `${"-".repeat(W_TS)} ` +  
-  `${"-".repeat(W_IP)} ` + 
-  `${"-".repeat(W_DOMAIN)} ` + 
-  `${"-".repeat(W_ACTION)}`;
+    // --- fixed-width header/rows here ---
+    const W_TS = 19;   // "YYYY-MM-DD HH:MM:SS"
+    const W_IP = 13;   // fits 192.168.0.100
+    const W_DOMAIN = 28;
+    const W_ACTION = 7;
 
-  const lines = data.map(ev => {
-    const ts = String(ev.timestamp ?? "").padEnd(W_TS, " ");
-    const ip = String(ev.client_ip ?? "").padEnd(W_IP, " ");
-    const d = String(ev.domain ?? "");
-    const domain = (d.length > W_DOMAIN ? d.slice(0, W_DOMAIN - 1) + "…" : d).padEnd(W_DOMAIN, " ");
-    const action = String(ev.action ?? "").toUpperCase().padEnd(W_ACTION, " ");
+    const header =
+      `${"Timestamp".padEnd(W_TS)} ` +  
+      `${"Client IP".padEnd(W_IP)} ` + 
+      `${"Domain".padEnd(W_DOMAIN)} ` + 
+      `${"Action".padEnd(W_ACTION)}\n` +
+      `${"-".repeat(W_TS)} ` +  
+      `${"-".repeat(W_IP)} ` + 
+      `${"-".repeat(W_DOMAIN)} ` + 
+      `${"-".repeat(W_ACTION)}`;
 
-    return `${ts} ${ip} ${domain} ${action}`;
-  });
-  preEl.textContent = `${header}\n${lines.join("\n")}`;
-  renderBlockedTableAndSummary(data);
+    const lines = data.map(ev => {
+      const ts = String(ev.timestamp ?? "").padEnd(W_TS, " ");
+      const ip = String(ev.client_ip ?? "").padEnd(W_IP, " ");
+      const d = String(ev.domain ?? "");
+      const domain = (d.length > W_DOMAIN ? d.slice(0, W_DOMAIN - 1) + "…" : d).padEnd(W_DOMAIN, " ");
+      const action = String(ev.action ?? "").toUpperCase().padEnd(W_ACTION, " ");
+
+      return `${ts} ${ip} ${domain} ${action}`;
+    });
+
+    preEl.textContent = `${header}\n${lines.join("\n")}`;
+    renderBlockedTableAndSummary(data);
+  } catch (err) {
+    markFailure();
+    const preEl = document.getElementById("recentQueriesText");
+    if (preEl) preEl.textContent = "API unavailable";
+
+    renderBlockedTableAndSummary([]); // clears blocked table + summary
+  }
 }
 
 function renderBlockedTableAndSummary(recentEvents) {
@@ -117,7 +155,10 @@ function renderBlockedTableAndSummary(recentEvents) {
   if (!tbody) return;
 
   // Filter blocked
-  const blocked = recentEvents.filter(ev => String(ev.action).toLowerCase() === "blocked");
+  const blocked = recentEvents
+    .filter(ev => String(ev.action).toLowerCase() === "blocked")
+    .slice(0, 10); // cap to 10 rows
+
 
   // Clear existing placeholder rows
   tbody.innerHTML = "";
@@ -178,10 +219,28 @@ function renderBlockedTableAndSummary(recentEvents) {
   }
 }
 
-// Initial load 
-loadStats();
-loadTopDomains();
-loadRecent();
+async function refreshAll() {
+  lastCycleHadFailure = false;
+
+  await Promise.all([
+    loadStats(),
+    loadTopDomains(),
+    loadRecent(),
+  ]);
+
+  // Update status and timestamp once per cycle
+
+  setDnsStatus(!lastCycleHadFailure);
+  setLastRefresh();
+}
+
+// Initial load + interval
+refreshAll();
+setInterval(refreshAll, 10000);
+
+
+
+
 
 
 // Auto refresh
