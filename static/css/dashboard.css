@@ -68,7 +68,7 @@ html, body {
     grid-template-columns: 1.1fr 1.1fr;
 
     /* Top row fixed height, middle row expands, bottom row compact */
-    grid-template-rows: 140px 1fr 90px;
+    grid-template-rows: 220px 1fr 90px;
     gap: 12px;
 }
 
@@ -96,7 +96,14 @@ h2 {
   color: var(--accent);
 }
 
-.subheading { padding: 6px 12px; font-size: 13px; }
+.subheading { 
+  margin: 0;
+  padding: 6px 12px; 
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  color: var(--text);
+}
 
 /* DNS Overview bars */
 .dns-overview { 
@@ -122,12 +129,13 @@ h2 {
 .bar-count { font-size: 12px; text-align: right; color: var(--muted); }
 
 /* Right top block */
-.right-top { display: grid; grid-template-columns: 1fr 220px; gap: 12px; }
+.right-top { display: grid; grid-template-columns: 1fr 140px; gap: 12px; }
 
 /* Queries recent: flexible height */
 .queries-recent {
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 
 .queries-recent pre {
@@ -145,13 +153,13 @@ h2 {
 /* Status column */
 .status-column { display: grid; gap: 10px; }
 .status-box { display: flex; flex-direction: column; }
-.status-box h2 { padding-bottom: 0px; }
+.status-box h2 {padding: 6px 8px 2px}
 
 .status-value {
-  padding: 10px 8px;
+  padding: 6px 6px;
   text-align: center;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 14px;
   text-decoration: underline;
 }
 
