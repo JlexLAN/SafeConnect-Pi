@@ -144,13 +144,18 @@ function renderBlockedTableAndSummary(recentEvents) {
     const domain = ev.domain || "--";
     const ip = ev.client_ip || "--";
 
-    // Table row (category/reason not implemented yet)
+    // Table row + Basic policy-based reason (full version of reason not implemented yet)
+    const reasonLabel = "Blocked by policy";
+    const reasonTooltip = "This domain was blocked by SafeConnect-Pi DNS filtering rules to protect users from unsafe or restricted content.";
+
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${domain}</td>
       <td>${ip}</td>
-      <td class="muted">--</td>
-      <td class="muted">DNS rule</td>
+      <td>Policy</td>
+      <td title="${reasonTooltip}" style="cursor: help;">
+        ${reasonLabel}
+      </td>
     `;
     tbody.appendChild(tr);
 
