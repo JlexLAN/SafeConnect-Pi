@@ -48,6 +48,7 @@ html, body {
     margin: 0;
     background: rgba(255,255,255,0.4);
     backdrop-filter: blur(4px);
+    width: 100%;
 }
 
 .brand { font-size: 26px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; }
@@ -74,6 +75,7 @@ html, body {
 
 .grid > * {
   min-height: 0;
+  min-width: 0;
 }
 
 /* Give sections full height inside grid cells */
@@ -84,6 +86,12 @@ html, body {
 .blocked-summary,
 .notices {
   height: 100%;
+}
+
+.right-top,
+.queries-recent,
+.tableWrap {
+  min-width: 0; 
 }
 
 /* Headings */
@@ -147,11 +155,12 @@ h2 {
   font-size: 12px;
   border-top: 1px dashed #555;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-               "Liberation Mono", "Courier New", monospace;;
+               "Liberation Mono", "Courier New", monospace;
   line-height: 1.25;
-  white-space: 1.25;
+  white-space: pre;  
   tab-size: 2;
 }
+
 .reason-cell {
   text-align: center;
 }
@@ -203,12 +212,10 @@ h2 {
   padding: 0 8px 8px;
 }
 
-table { width: 100%; border-collapse: collapse; min-width: 720px;}
+table { width: max-content; border-collapse: collapse; min-width: 100%;}
 th, td { border: 1px solid var(--border); padding: 6px; font-size: 12px; vertical-align: top; white-space: nowrap;}
 thead th { background: rgba(255,255,255,0.04); color: var(--text); }
-.blocked-recent table {
-  min-width: 600px;
-}
+
 
 .blocked-recent th,
 .blocked-recent td {
@@ -233,6 +240,7 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   font-size: 12px;
   text-align: center;
   font-weight: 700;
+  width: 100%;
 }
 
 /* RESPONSIVE: tablet/laptop */
