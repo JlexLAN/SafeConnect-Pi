@@ -208,8 +208,8 @@ function renderBlockedTableAndSummary(recentEvents) {
       <td title="${safeDomain}">${safeDomain}</td>
       <td>${safeIp}</td>
       <td>${safeCategory}</td>
-      <td title="${safeReason}" style="cursor: help;">
-        ?
+      <td class="reason-cell">
+      <span class="info-badge" title="${safeReason}">i</span>
       </td>
     `;
     tbody.appendChild(tr);
