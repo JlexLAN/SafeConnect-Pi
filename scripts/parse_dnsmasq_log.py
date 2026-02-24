@@ -155,13 +155,19 @@ def main():
                 raw_key = f"{q_ts}|{client}|{qtype}|{domain}|{action}|{response}"
                 event_key = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
 
+                # Phase 9: enrich blocked events with category + reason
+                block_category = None
+                block_reason = None
+                if action == "blocked":
+                    block_category, block_reason = classify_block(domain)
+
                 cur = conn.execute(
                     """
                     INSERT OR IGNORE INTO dns_events
-                    (timestamp, client_ip, query_type, domain, action, response_ip, event_key)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (timestamp, client_ip, query_type, domain, action, response_ip, event_key, block_category, block_reason)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (q_ts, client, qtype, domain, action, response, event_key),
+                    (q_ts, client, qtype, domain, action, response, event_key, block_category, block_reason),
                 )
                 if cur.rowcount == 1:
                     inserted += 1
