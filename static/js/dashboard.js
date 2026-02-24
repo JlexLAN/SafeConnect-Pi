@@ -18,6 +18,14 @@ function setLastRefresh() {
   });
 }
 
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+}
+
 function setDnsStatus(ok, msg) {
   const el = document.getElementById("dnsStatus");
   if (!el) return;
@@ -189,16 +197,19 @@ function renderBlockedTableAndSummary(recentEvents) {
     const category = (ev.block_category ?? "").trim() || "Policy";
     const reason = (ev.block_reason ?? "").trim() || "Blocked by Policy";
 
-    // Escape quotes for safe HTML attribute usage
-    const safeReasonAttr = reason.replace(/"/g, "&quot;");
+    
+    const safeDomain = escapeHtml(domain);
+    const safeIp = escapeHtml(ip);
+    const safeCategory = escapeHtml(category);
+    const safeReason = escapeHtml(reason);
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${domain}</td>
-      <td>${ip}</td>
-      <td>${category}</td>
-      <td title="${safeReasonAttr}" style="cursor: help;">
-        ${reason}
+      <td title="${safeDomain}">${safeDomain}</td>
+      <td>${safeIp}</td>
+      <td>${safeCategory}</td>
+      <td title="${safeReason}" style="cursor: help;">
+        ?
       </td>
     `;
     tbody.appendChild(tr);

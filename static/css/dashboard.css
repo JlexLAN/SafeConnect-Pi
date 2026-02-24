@@ -146,8 +146,11 @@ h2 {
   overflow: auto;
   font-size: 12px;
   border-top: 1px dashed #555;
-  font-family: "Courier New", Courier, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+               "Liberation Mono", "Courier New", monospace;;
   line-height: 1.25;
+  white-space: 1.25;
+  tab-size: 2;
 }
 
 /* Status column */
@@ -182,8 +185,8 @@ h2 {
   padding: 0 8px 8px;
 }
 
-table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid var(--border); padding: 6px; font-size: 12px; vertical-align: top; }
+table { width: 100%; border-collapse: collapse; min-width: 720px;}
+th, td { border: 1px solid var(--border); padding: 6px; font-size: 12px; vertical-align: top; white-space: nowrap;}
 thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
 .note { padding: 8px 12px; font-size: 12px; }
