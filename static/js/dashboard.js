@@ -103,6 +103,77 @@ async function loadTopDomains() {
   }
 }
 
+function renderBlockedTableAndSummary(recentEvents) {
+  const tbody = document.getElementById("blockedRecentBody");
+  const mostBlockedEl = document.getElementById("mostBlockedDomain");
+
+  if (!tbody) return;
+
+  // Filter blocked
+  const blocked = recentEvents
+    .filter(ev => String(ev.action).toLowerCase() === "blocked")
+    .slice(0, 10); // cap to 10 rows
+
+
+  // Clear existing placeholder rows
+  tbody.innerHTML = "";
+
+  // Populate table
+  if (blocked.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td class="muted">--</td>
+        <td class="muted">--</td>
+        <td class="muted">--</td>
+        <td class="muted">--</td>
+      </tr>
+    `;
+
+    if (mostBlockedEl) mostBlockedEl.textContent = "--";
+    return;
+  }
+
+  // Count domains for "most blocked"
+  const counts = new Map();
+
+  blocked.forEach(ev => {
+    const domain = ev.domain || "--";
+    const ip = ev.client_ip || "--";
+
+    // Table row + Basic policy-based reason (full version of reason not implemented yet)
+    const reasonLabel = "Blocked by policy";
+    const reasonTooltip = "This domain was blocked by SafeConnect-Pi DNS filtering rules to protect users from unsafe or restricted content.";
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${domain}</td>
+      <td>${ip}</td>
+      <td>Policy</td>
+      <td title="${reasonTooltip}" style="cursor: help;">
+        ${reasonLabel}
+      </td>
+    `;
+    tbody.appendChild(tr);
+
+    // Count domain hits
+    counts.set(domain, (counts.get(domain) || 0) + 1);
+  });
+
+  // Compute "most blocked domain"
+  if(mostBlockedEl) {
+    let bestDomain = "--";
+    let bestCount = -1;
+
+    for (const [d, c] of counts.entries()) {
+      if (c > bestCount) {
+        bestDomain = d;
+        bestCount = c;
+      }
+    }
+    mostBlockedEl.textContent = bestDomain;
+  }
+}
+
 async function loadRecent() {
   try {
     const res = await fetch("/recent");
