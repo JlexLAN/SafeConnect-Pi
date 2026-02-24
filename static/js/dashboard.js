@@ -106,6 +106,7 @@ async function loadTopDomains() {
 function renderBlockedTableAndSummary(recentEvents) {
   const tbody = document.getElementById("blockedRecentBody");
   const mostBlockedEl = document.getElementById("mostBlockedDomain");
+  
   if (!tbody) return;
 
   const blocked = (recentEvents || [])
@@ -123,9 +124,11 @@ function renderBlockedTableAndSummary(recentEvents) {
         <td class="muted">--</td>
       </tr>
     `;
+
     if (mostBlockedEl) mostBlockedEl.textContent = "--";
     return;
   }
+
 
   const counts = new Map();
 
@@ -160,6 +163,7 @@ function renderBlockedTableAndSummary(recentEvents) {
   if (mostBlockedEl) {
     let bestDomain = "--";
     let bestCount = -1;
+
     for (const [d, c] of counts.entries()) {
       if (c > bestCount) {
         bestDomain = d;
@@ -198,17 +202,26 @@ async function loadRecent() {
     data.slice(0, 10).forEach(ev => {
       const tr = document.createElement("tr");
 
-      const timestamp = escapeHtml(ev.timestamp ?? "");
-      const ip = escapeHtml(ev.client_ip ?? "");
-      const domain = escapeHtml(ev.domain ?? "");
-      const action = String(ev.action ?? "").toUpperCase();
-
+      const timestamp = escapeHtml(ev.timestamp ?? "--");
+      const ip = escapeHtml(ev.client_ip ?? "--");
+      const domainRaw = (ev.domain ?? "--");
+      const domain = escapeHtml(domainRaw);
+      const actionRaw = String(ev.action ?? "--").toUpperCase();
+      const action = escapeHtml(actionRaw);
+      const actionClass = actionRaw === "BLOCKED" ? "blocked"
+                        : actionRaw === "ALLOWED" ? "allowed"
+                        : "";
+      if (actionRaw === "BLOCKED") {
+        tr.classList.add("blocked-row");
+      }
+      
       tr.innerHTML = `
         <td>${timestamp}</td>
         <td>${ip}</td>
-        <td title="${domain}">${domain}</td>
-        <td>${action}</td>
+        <td title="${domain}" class="domain-cell">${domain}</td>
+        <td class="${actionClass}">${action}</td>
       `;
+
 
       tbody.appendChild(tr);
     });
