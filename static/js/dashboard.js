@@ -109,127 +109,61 @@ async function loadRecent() {
     if (!res.ok) throw new Error(`/recent HTTP ${res.status}`);
     const data = await res.json();
 
-    const preEl = document.getElementById("recentQueriesText");
-    if (!preEl) return;
+    const tbody = document.getElementById("recentQueriesBody");
+    if (!tbody) return;
+
+    tbody.innerHTML = "";
 
     if (!data.length) {
-      preEl.textContent = "No recent DNS events.";
-      renderBlockedTableAndSummary([]); // clears table + summary cleanly
+      tbody.innerHTML = `
+        <tr>
+          <td class="muted">--</td>
+          <td class="muted">--</td>
+          <td class="muted">No recent DNS events</td>
+          <td class="muted">--</td>
+        </tr>
+      `;
+      renderBlockedTableAndSummary([]);
       return;
     }
 
+    // Show most recent first (already sorted by backend)
+    data.slice(0, 10).forEach(ev => {
+      const tr = document.createElement("tr");
 
-    // --- fixed-width header/rows here ---
-    const W_TS = 19;   // "YYYY-MM-DD HH:MM:SS"
-    const W_IP = 13;   // fits 192.168.0.100
-    const W_DOMAIN = 28;
-    const W_ACTION = 7;
+      const timestamp = escapeHtml(ev.timestamp ?? "");
+      const ip = escapeHtml(ev.client_ip ?? "");
+      const domain = escapeHtml(ev.domain ?? "");
+      const action = String(ev.action ?? "").toUpperCase();
 
-    const header =
-      `${"Timestamp".padEnd(W_TS)}  ` +  
-      `${"Client IP".padEnd(W_IP)}  ` + 
-      `${"Domain".padEnd(W_DOMAIN)}  ` + 
-      `${"Action".padEnd(W_ACTION)}\n` +
-      `${"-".repeat(W_TS)}  ` +  
-      `${"-".repeat(W_IP)}  ` + 
-      `${"-".repeat(W_DOMAIN)}  ` + 
-      `${"-".repeat(W_ACTION)}`;
+      tr.innerHTML = `
+        <td>${timestamp}</td>
+        <td>${ip}</td>
+        <td title="${domain}">${domain}</td>
+        <td>${action}</td>
+      `;
 
-    const lines = data.map(ev => {
-      const ts = String(ev.timestamp ?? "").padEnd(W_TS, " ");
-      const ip = String(ev.client_ip ?? "").padEnd(W_IP, " ");
-      const d = String(ev.domain ?? "");
-      const domain = (d.length > W_DOMAIN ? d.slice(0, W_DOMAIN - 1) + "…" : d).padEnd(W_DOMAIN, " ");
-      const action = String(ev.action ?? "").toUpperCase().padEnd(W_ACTION, " ");
-
-      return `${ts}  ${ip}  ${domain}  ${action}`;
+      tbody.appendChild(tr);
     });
 
-    preEl.textContent = `${header}\n${lines.join("\n")}`;
     renderBlockedTableAndSummary(data);
+
   } catch (err) {
     markFailure();
-    const preEl = document.getElementById("recentQueriesText");
-    if (preEl) preEl.textContent = "API unavailable";
 
-    renderBlockedTableAndSummary([]); // clears blocked table + summary
-  }
-}
-
-function renderBlockedTableAndSummary(recentEvents) {
-  const tbody = document.getElementById("blockedRecentBody");
-  const mostBlockedEl = document.getElementById("mostBlockedDomain");
-
-  if (!tbody) return;
-
-  // Filter blocked
-  const blocked = recentEvents
-    .filter(ev => String(ev.action).toLowerCase() === "blocked")
-    .slice(0, 10); // cap to 10 rows
-
-
-  // Clear existing placeholder rows
-  tbody.innerHTML = "";
-
-  // Populate table
-  if (blocked.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td class="muted">--</td>
-        <td class="muted">--</td>
-        <td class="muted">--</td>
-        <td class="muted">--</td>
-      </tr>
-    `;
-
-    if (mostBlockedEl) mostBlockedEl.textContent = "--";
-    return;
-  }
-
-  // Count domains for "most blocked"
-  const counts = new Map();
-
-  blocked.forEach(ev => {
-    const domain = ev.domain || "--";
-    const ip = ev.client_ip || "--";
-
-    // Phase 9: backend-driven category + reason
-    const category = (ev.block_category ?? "").trim() || "Policy";
-    const reason = (ev.block_reason ?? "").trim() || "Blocked by Policy";
-
-    
-    const safeDomain = escapeHtml(domain);
-    const safeIp = escapeHtml(ip);
-    const safeCategory = escapeHtml(category);
-    const safeReason = escapeHtml(reason);
-
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td title="${safeDomain}">${safeDomain}</td>
-      <td>${safeIp}</td>
-      <td>${safeCategory}</td>
-      <td class="reason-cell">
-      <span class="info-badge" title="${safeReason}">i</span>
-      </td>
-    `;
-    tbody.appendChild(tr);
-
-    // Count domain hits
-    counts.set(domain, (counts.get(domain) || 0) + 1);
-  });
-
-  // Compute "most blocked domain"
-  if(mostBlockedEl) {
-    let bestDomain = "--";
-    let bestCount = -1;
-
-    for (const [d, c] of counts.entries()) {
-      if (c > bestCount) {
-        bestDomain = d;
-        bestCount = c;
-      }
+    const tbody = document.getElementById("recentQueriesBody");
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td class="muted">API unavailable</td>
+          <td class="muted">--</td>
+          <td class="muted">--</td>
+          <td class="muted">--</td>
+        </tr>
+      `;
     }
-    mostBlockedEl.textContent = bestDomain;
+
+    renderBlockedTableAndSummary([]);
   }
 }
 

@@ -137,7 +137,7 @@ h2 {
 .bar-count { font-size: 12px; text-align: right; color: var(--muted); }
 
 /* Right top block */
-.right-top { display: grid; grid-template-columns: 1fr 140px; gap: 12px; }
+.right-top { display: grid; grid-template-columns: 1fr 170px; gap: 12px; }
 
 /* Queries recent: flexible height */
 .queries-recent {
@@ -216,6 +216,22 @@ table { width: max-content; border-collapse: collapse; min-width: 100%;}
 th, td { border: 1px solid var(--border); padding: 6px; font-size: 12px; vertical-align: top; white-space: nowrap;}
 thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
+/* Queries (recent) table specific layout */
+#recentQueriesTable {
+  width: 100%;
+  table-layout: fixed;
+}
+
+#recentQueriesTable th:nth-child(1) { width: 140px; }  /* Timestamp */
+#recentQueriesTable th:nth-child(2) { width: 130px; }  /* Client IP */
+#recentQueriesTable th:nth-child(4) { width: 90px; }   /* Action */
+
+#recentQueriesTable td:nth-child(3),
+#recentQueriesTable th:nth-child(3) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .blocked-recent th,
 .blocked-recent td {

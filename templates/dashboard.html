@@ -33,7 +33,19 @@
       <section class="right-top" aria-label="Recent queries and status">
         <div class="box queries-recent" aria-labelledby="queriesRecentTitle">
           <h2 id="queriesRecentTitle">Queries (recent)</h2>
-          <pre id="recentQueriesText" aria-live="polite">Loading…</pre>
+          <div class="tableWrap">
+            <table id="recentQueriesTable">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Client IP</th>
+                  <th>Domain</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="recentQueriesBody"></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="status-column" aria-label="System status">
