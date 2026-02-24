@@ -37,6 +37,28 @@ QUERY_RE = re.compile(QUERY_RE_TEXT)
 REPLY_RE = re.compile(REPLY_RE_TEXT)
 CONFIG_RE = re.compile(CONFIG_RE_TEXT)
 
+# --- Intel / Explainability
+CATEGORY_RULES = {
+    "adult": ["adult", "porn", "xxx", "sex"],
+    "gambling": ["bet", "casino", "poker"],
+    "malware": ["phish", "malware", "exploit"],
+}
+
+DEFAULT_BLOCK_CATEGORY = "policy"
+DEFAULT_BLOCK_REASON = "Blocked by DNS policy (sinkhole response)"
+
+def classify_block(domain: str):
+    """
+    Return (block_category, block_reason) for a blocked domain.
+    Phase 9 uses simple keyword rules (extensible later).
+    """
+    d = domain.lower()
+    for category, keywords in CATEGORY_RULES.items():
+        for kw in keywords:
+            if kw in d:
+                return category, f"Matched keyword '{kw}'"
+    return DEFAULT_BLOCK_CATEGORY, DEFAULT_BLOCK_REASON
+
 
 def init_db(conn):
     # Create the table if it doesn’t exist.
@@ -49,8 +71,10 @@ def init_db(conn):
             query_type TEXT NOT NULL,
             domain TEXT NOT NULL,
             action TEXT NOT NULL,
-            response_ip TEXT
-            event_key TEXT
+            response_ip TEXT,
+            event_key TEXT,
+            block_category TEXT,
+            block_reason TEXT
         );
         """
     )

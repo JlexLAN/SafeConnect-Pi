@@ -24,7 +24,9 @@ def ensure_dev_data():
         query_type TEXT,
         domain TEXT,
         action TEXT,
-        response_ip TEXT
+        response_ip TEXT,
+        block_category TEXT,
+        block_reason TEXT
     )
     """)
 
@@ -34,14 +36,16 @@ def ensure_dev_data():
     if count == 0:
         print("[DEV] Seeding test data...")
         cur.executemany("""
-        INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, response_ip)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, response_ip, block_category, block_reason)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, [
-            ("2026-02-20 12:00:00", "192.168.0.10", "A", "google.com", "allowed", "142.251.142.142"),
-            ("2026-02-20 12:00:10", "192.168.0.11", "A", "youtube.com", "allowed", "142.250.200.14"),
-            ("2026-02-20 12:00:15", "192.168.0.15", "A", "adult-test.example", "blocked", "0.0.0.0"),
-            ("2026-02-20 12:00:20", "192.168.0.21", "A", "phish-test.example", "blocked", "0.0.0.0"),
-            ("2026-02-20 12:00:25", "192.168.0.10", "A", "google.com", "allowed", "142.251.142.142"),
+            ("2026-02-20 12:00:00", "192.168.0.10", "A", "google.com", "allowed", "142.251.142.142", None, None),
+            ("2026-02-20 12:00:10", "192.168.0.11", "A", "youtube.com", "allowed", "142.250.200.14", None, None),
+            # Blocked examples now include category + reason:
+            ("2026-02-20 12:00:15", "192.168.0.15", "A", "adult-test.example", "blocked", "0.0.0.0", "adult", "Matched keyword 'adult' (dev seed)"),
+            ("2026-02-20 12:00:20", "192.168.0.21", "A", "phish-test.example", "blocked", "0.0.0.0", "malware", "Matched keyword 'phish' (dev seed)"),
+
+            ("2026-02-20 12:00:25", "192.168.0.10", "A", "google.com", "allowed", "142.251.142.142", None, None),
         ])
 
     conn.commit()
@@ -102,7 +106,7 @@ def recent():
     conn = get_db_connection()
     rows = conn.execute(
         """
-        SELECT id, timestamp, client_ip, domain, action, response_ip
+        SELECT id, timestamp, client_ip, domain, action, response_ip, block_category, block_reason
         FROM dns_events
         ORDER BY id DESC
         LIMIT 20;
@@ -118,6 +122,8 @@ def recent():
             "domain": r["domain"],
             "action": r["action"],
             "response_ip": r["response_ip"],
+            "block_category": r["block_category"],
+            "block_reason": r["block_reason"],
         }
         for r in rows
     ]

@@ -8,7 +8,7 @@ function setLastRefresh() {
   
   const now = new Date();
 
-  el.textContent = now.toLocaleDateString("en-GB", {
+  el.textContent = now.toLocaleString("en-GB", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -90,7 +90,7 @@ async function loadTopDomains() {
     });
   } catch (err) {
     markFailure();
-    const barsEl = document.getElementById("topDomainBars");
+    const barsEl = document.getElementById("topDomainsBars");
     if (barsEl) barsEl.innerHTML = `<div class="muted">API unavailable</div>`;
   }
 }
@@ -118,13 +118,13 @@ async function loadRecent() {
     const W_ACTION = 7;
 
     const header =
-      `${"Timestamp".padEnd(W_TS)} ` +  
-      `${"Client IP".padEnd(W_IP)} ` + 
-      `${"Domain".padEnd(W_DOMAIN)} ` + 
+      `${"Timestamp".padEnd(W_TS)}  ` +  
+      `${"Client IP".padEnd(W_IP)}  ` + 
+      `${"Domain".padEnd(W_DOMAIN)}  ` + 
       `${"Action".padEnd(W_ACTION)}\n` +
-      `${"-".repeat(W_TS)} ` +  
-      `${"-".repeat(W_IP)} ` + 
-      `${"-".repeat(W_DOMAIN)} ` + 
+      `${"-".repeat(W_TS)}  ` +  
+      `${"-".repeat(W_IP)}  ` + 
+      `${"-".repeat(W_DOMAIN)}  ` + 
       `${"-".repeat(W_ACTION)}`;
 
     const lines = data.map(ev => {
@@ -134,7 +134,7 @@ async function loadRecent() {
       const domain = (d.length > W_DOMAIN ? d.slice(0, W_DOMAIN - 1) + "…" : d).padEnd(W_DOMAIN, " ");
       const action = String(ev.action ?? "").toUpperCase().padEnd(W_ACTION, " ");
 
-      return `${ts} ${ip} ${domain} ${action}`;
+      return `${ts}  ${ip}  ${domain}  ${action}`;
     });
 
     preEl.textContent = `${header}\n${lines.join("\n")}`;
@@ -237,15 +237,3 @@ async function refreshAll() {
 // Initial load + interval
 refreshAll();
 setInterval(refreshAll, 10000);
-
-
-
-
-
-
-// Auto refresh
-setInterval(() => {
-  loadStats();
-  loadTopDomains();
-  loadRecent();
-}, 10000);
