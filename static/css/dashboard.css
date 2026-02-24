@@ -131,7 +131,7 @@ h2 {
  }
 
 .bar-row { display: grid; grid-template-columns: 160px 1fr 50px; align-items: center; gap: 10px; }
-.bar-label { font-size: 13px; }
+.bar-label { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar { height: 16px; border: 1px solid #333; background: #eee; }
 .bar-fill { height: 100%; background: var(--accent-2); width: 30%; } /* muted wireframe bar */
 .bar-count { font-size: 12px; text-align: right; color: var(--muted); }

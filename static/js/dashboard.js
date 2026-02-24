@@ -23,7 +23,7 @@ function escapeHtml(s) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
+    .replace(/"/g, "&quot;");
 }
 
 function setDnsStatus(ok, msg) {
@@ -87,7 +87,7 @@ async function loadTopDomains() {
       row.className = "bar-row";
 
       row.innerHTML = `
-        <div class="bar-label">${item.domain}</div>
+        <div class="bar-label" title="${escapeHtml(item.domain)}">${escapeHtml(item.domain)}</div>
         <div class="bar">
           <div class="bar-fill" style="width:${percentage}%"></div>
         </div>
@@ -106,19 +106,14 @@ async function loadTopDomains() {
 function renderBlockedTableAndSummary(recentEvents) {
   const tbody = document.getElementById("blockedRecentBody");
   const mostBlockedEl = document.getElementById("mostBlockedDomain");
-
   if (!tbody) return;
 
-  // Filter blocked
-  const blocked = recentEvents
-    .filter(ev => String(ev.action).toLowerCase() === "blocked")
-    .slice(0, 10); // cap to 10 rows
+  const blocked = (recentEvents || [])
+    .filter(ev => String(ev.action || "").toLowerCase() === "blocked")
+    .slice(0, 10);
 
-
-  // Clear existing placeholder rows
   tbody.innerHTML = "";
 
-  // Populate table
   if (blocked.length === 0) {
     tbody.innerHTML = `
       <tr>
@@ -128,42 +123,43 @@ function renderBlockedTableAndSummary(recentEvents) {
         <td class="muted">--</td>
       </tr>
     `;
-
     if (mostBlockedEl) mostBlockedEl.textContent = "--";
     return;
   }
 
-  // Count domains for "most blocked"
   const counts = new Map();
 
   blocked.forEach(ev => {
-    const domain = ev.domain || "--";
-    const ip = ev.client_ip || "--";
+    const domainRaw = ev.domain || "--";
+    const ipRaw = ev.client_ip || "--";
 
-    // Table row + Basic policy-based reason (full version of reason not implemented yet)
-    const reasonLabel = "Blocked by policy";
-    const reasonTooltip = "This domain was blocked by SafeConnect-Pi DNS filtering rules to protect users from unsafe or restricted content.";
+    // Phase 9: backend-driven category + reason
+    const categoryRaw = (ev.block_category ?? "").trim() || "Policy";
+    const reasonRaw = (ev.block_reason ?? "").trim() || "Blocked by policy";
+
+    const domain = escapeHtml(domainRaw);
+    const ip = escapeHtml(ipRaw);
+    const category = escapeHtml(categoryRaw);
+    const reason = escapeHtml(reasonRaw);
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${domain}</td>
+      <td title="${domain}">${domain}</td>
       <td>${ip}</td>
-      <td>Policy</td>
-      <td title="${reasonTooltip}" style="cursor: help;">
-        ${reasonLabel}
+      <td>${category}</td>
+      <td class="reason-cell">
+        <span class="info-badge" title="${reason}">i</span>
       </td>
     `;
     tbody.appendChild(tr);
 
-    // Count domain hits
-    counts.set(domain, (counts.get(domain) || 0) + 1);
+    counts.set(domainRaw, (counts.get(domainRaw) || 0) + 1);
   });
 
-  // Compute "most blocked domain"
-  if(mostBlockedEl) {
+  // Most blocked domain (within displayed blocked set)
+  if (mostBlockedEl) {
     let bestDomain = "--";
     let bestCount = -1;
-
     for (const [d, c] of counts.entries()) {
       if (c > bestCount) {
         bestDomain = d;
