@@ -1,4 +1,5 @@
 
+"use strict";
 // SafeConnect-Pi — Phase 8: Live dashboard wiring (read-only)
 // Renders into existing Phase 7 HTML IDs.
 
