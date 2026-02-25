@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SafeConnect-Pi Dashboard</title>
 
   
@@ -18,7 +18,7 @@
       <div class="refresh">Last refresh: <span id="lastRefresh">--</span></div>
     </header>
 
-    <main class="grid" role="main">
+    <main class="grid">
       <!-- LEFT TOP: DNS ACTIVITY OVERVIEW -->
       <section class="box dns-overview" aria-labelledby="dnsOverviewTitle">
         <h2 id="dnsOverviewTitle">DNS Activity Overview</h2>
@@ -31,7 +31,7 @@
 
       <!-- RIGHT TOP: QUERIES (RECENT) + STATUS BOXES -->
       <section class="right-top" aria-label="Recent queries and status">
-        <div class="box queries-recent" aria-labelledby="queriesRecentTitle">
+        <section class="box queries-recent" aria-labelledby="queriesRecentTitle">
           <h2 id="queriesRecentTitle">Queries (recent)</h2>
           <div class="tableWrap">
             <table id="recentQueriesTable">
@@ -54,27 +54,27 @@
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
-        <div class="status-column" aria-label="System status">
-          <div class="box status-box" aria-labelledby="blockedStatusTitle">
+        <section class="status-column" aria-label="System status">
+          <section class="box status-box" aria-labelledby="blockedStatusTitle">
             <h2 id="blockedStatusTitle">Blocked Status</h2>
             <div class="status-value ok" id="blockedStatus">Enabled</div>
-          </div>
+          </section>
 
-          <div class="box status-box" aria-labelledby="dnsStatusTitle">
+          <section class="box status-box" aria-labelledby="dnsStatusTitle">
             <h2 id="dnsStatusTitle">DNS Status</h2>
             <div class="status-value ok" id="dnsStatus">OK</div>
-          </div>
-        </div>
+          </section>
+        </section>
       </section>
 
       <!-- LEFT MID: ACTIVE NETWORK DEVICES (placeholder for later) -->
       <section class="box devices" aria-labelledby="devicesTitle">
         <h2 id="devicesTitle">Active Network Devices</h2>
 
-        <div class="tableWrap" aria-label="Active devices table">
-          <table>
+        <div class="tableWrap">
+          <table aria-label="Active network devices">
             <thead>
               <tr>
                 <th>IP Address</th>
@@ -96,8 +96,8 @@
       <section class="box blocked-recent" aria-labelledby="blockedRecentTitle">
         <h2 id="blockedRecentTitle">Blocked (recent)</h2>
 
-        <div class="tableWrap" aria-label="Recently blocked table">
-          <table>
+        <div class="tableWrap">
+          <table aria-label="Recently blocked domains">
             <thead>
               <tr>
                 <th>Domain</th>
