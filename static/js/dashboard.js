@@ -1,7 +1,6 @@
 
 "use strict";
-// SafeConnect-Pi — Phase 8: Live dashboard wiring (read-only)
-// Renders into existing Phase 7 HTML IDs.
+// SafeConnect-Pi Phase 10
 
 function setLastRefresh() {
   const el = document.getElementById("lastRefresh");
