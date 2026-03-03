@@ -1,15 +1,36 @@
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, g
 import sqlite3
 import os
 
-
-DB_PATH = os.environ.get("SAFECONNECT_DB", "data/dns_logs.db")
 
 app = Flask(
     __name__,
     template_folder="../templates",
     static_folder="../static"
 )
+
+DB_PATH = os.environ.get("SAFECONNECT_DB", "data/dns_logs.db")
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+
+        # Safe improvement (does not change behaviour)
+        g.db.execute("PRAGMA journal_mode=WAL;")
+        g.db.execute("PRAGMA synchronous=NORMAL;")
+
+    return g.db
+
+
+
+@app.teardown_appcontext
+def close_db(exception):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
 
 def ensure_dev_data():
     conn = sqlite3.connect(DB_PATH)
@@ -49,12 +70,8 @@ def ensure_dev_data():
         ])
 
     conn.commit()
-    conn.close()
+    
 
-def get_db_connection():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
 
 @app.route("/")
 def home():
@@ -62,7 +79,7 @@ def home():
 
 @app.route("/stats")
 def stats():
-    conn = get_db_connection()
+    conn = get_db()
 
     total = conn.execute(
         "SELECT COUNT(*) AS count FROM dns_events"
@@ -76,7 +93,17 @@ def stats():
         "SELECT COUNT(*) AS count FROM dns_events WHERE action='allowed'"
     ).fetchone()["count"]
 
-    conn.close()
+    # 🔹 NEW: Most blocked domain (all-time)
+    most_blocked_row = conn.execute("""
+        SELECT domain, COUNT(*) AS hits
+        FROM dns_events
+        WHERE action='blocked'
+        GROUP BY domain
+        ORDER BY hits DESC
+        LIMIT 1
+    """).fetchone()
+
+    most_blocked = most_blocked_row["domain"] if most_blocked_row else None
 
     return jsonify({
         "total_events": total,
@@ -86,7 +113,7 @@ def stats():
 
 @app.route("/top-domains")
 def top_domains():
-    conn = get_db_connection()
+    conn = get_db()
     rows = conn.execute(
         """
         SELECT domain, COUNT(*) AS hits
@@ -96,14 +123,14 @@ def top_domains():
         LIMIT 10;
         """
     ).fetchall()
-    conn.close()
+    
 
     data = [{"domain": r["domain"], "hits": r["hits"]} for r in rows]
     return jsonify(data)
 
 @app.route("/recent")
 def recent():
-    conn = get_db_connection()
+    conn = get_db()
     rows = conn.execute(
         """
         SELECT id, timestamp, client_ip, domain, action, response_ip, block_category, block_reason
@@ -112,7 +139,7 @@ def recent():
         LIMIT 20;
         """
     ).fetchall()
-    conn.close()
+    
 
     data = [
         {

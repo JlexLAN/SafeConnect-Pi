@@ -52,13 +52,19 @@ async function loadStats() {
     if (blockedEl) blockedEl.textContent = data.blocked;
     
     const mostBlockedEl = document.getElementById("mostBlockedDomain");
-    if (mostBlockedEl && mostBlockedEl.textContent === "(loading...)") {
-      mostBlockedEl.textContent = "--";
+    if (mostBlockedEl) {
+      mostBlockedEl.textContent =
+        data.most_blocked_domain ? escapeHtml(data.most_blocked_domain) : "--";
     }
+    
   } catch (err) {
     markFailure();
+
     const blockedEl = document.getElementById("blockedToday");
     if (blockedEl) blockedEl.textContent = "--";
+
+    const mostBlockedEl = document.getElementById("mostBlockedDomain");
+    if (mostBlockedEl) mostBlockedEl.textContent = "--";
   }
 }
 
