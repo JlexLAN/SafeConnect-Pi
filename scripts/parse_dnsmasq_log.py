@@ -2,10 +2,11 @@
 import hashlib
 import re
 import sqlite3
+import os
 from pathlib import Path
 
 LOG_PATH = Path("/var/log/dnsmasq.log")
-DB_PATH = Path("/var/lib/safeconnect/dns_logs.db")
+DB_PATH = Path(os.environ.get("SAFECONNECT_DB", "data/dns_logs.db"))
 
 # Notes:
 # Only handling query/reply/config for now (enough for the PoC).
