@@ -10,9 +10,11 @@ venv/
 ENV/
 *.sqlite
 *.db
+data/*.db.bak
+data/*.db
 
 # Logs & runtime data
-logs/*
+logs/*.log
 !logs/.gitkeep
 *.log
 *.pid
