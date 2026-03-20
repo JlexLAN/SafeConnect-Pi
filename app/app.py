@@ -1,7 +1,9 @@
 from flask import Flask, jsonify, render_template, g
 import sqlite3
 import os
+from datetime import datetime, timedelta
 
+DB_PATH = os.environ.get("SAFECONNECT_DB", "data/dns_logs.db")
 
 app = Flask(
     __name__,
@@ -9,7 +11,6 @@ app = Flask(
     static_folder="../static"
 )
 
-DB_PATH = os.environ.get("SAFECONNECT_DB", "data/dns_logs.db")
 
 def get_db():
     if "db" not in g:
@@ -71,7 +72,60 @@ def ensure_dev_data():
 
     conn.commit()
     
+def parse_syslog_timestamp(ts: str):
+    """
+    Convert timestamps like 'Mar 20 11:13:39' into a datetime object
+    using the current year. Returns None if parsing fails.
+    """
+    try:
+        year = datetime.now().year
+        return datetime.strptime(f"{year} {ts}", "%Y %b %d %H:%M:%S")
+    except Exception:
+        return None
 
+
+def get_active_devices(window_minutes: int = 15):
+    """
+    Build a recent device list from DNS events.
+    A device is considered active if seen within the last window_minutes.
+    """
+    conn = get_db()
+    rows = conn.execute(
+        """
+        SELECT
+            client_ip,
+            MAX(timestamp) AS last_seen,
+            COUNT(*) AS total_queries,
+            SUM(CASE WHEN action = 'blocked' THEN 1 ELSE 0 END) AS blocked_queries
+        FROM dns_events
+        WHERE client_ip IS NOT NULL AND client_ip != ''
+        GROUP BY client_ip
+        ORDER BY total_queries DESC
+        """
+    ).fetchall()
+
+    now = datetime.now()
+    cutoff = now - timedelta(minutes=window_minutes)
+
+    devices = []
+    for row in rows:
+        last_seen_raw = row["last_seen"]
+        last_seen_dt = parse_syslog_timestamp(last_seen_raw)
+
+        if last_seen_dt is None:
+            continue
+
+        if last_seen_dt >= cutoff:
+            devices.append({
+                "client_ip": row["client_ip"],
+                "hostname": "--",
+                "status": "Active",
+                "last_seen": last_seen_raw,
+                "total_queries": row["total_queries"],
+                "blocked_queries": row["blocked_queries"] or 0
+            })
+
+    return devices
 
 @app.route("/")
 def home():
@@ -155,6 +209,12 @@ def recent():
         for r in rows
     ]
     return jsonify(data)
+
+@app.route("/devices")
+def devices():
+    return jsonify({
+        "devices": get_active_devices(window_minutes=15)
+    })
 
 @app.route("/dashboard")
 def dashboard():
