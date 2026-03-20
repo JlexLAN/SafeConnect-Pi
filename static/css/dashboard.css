@@ -270,7 +270,7 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 .summary-row { margin: 0; padding: 0px 26px 10px; font-size: 13px; }
 
 .notices { padding: 0; }
-.notices ul { margin: 0; padding: 32px 26px 10px; font-size: 13px; }
+.notices ul { margin: 0; padding-left: 36px; padding: 0px 26px 10px; font-size: 13px; }
 .notices li { margin-bottom: 6px;}
 .muted { color: var(--muted); }
 
