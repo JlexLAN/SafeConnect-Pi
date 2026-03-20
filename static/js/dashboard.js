@@ -76,6 +76,32 @@ async function loadDevices() {
     `;
   }
 }
+
+async function loadNotices() {
+  const list = document.getElementById("systemNoticesList");
+  if (!list) return;
+
+  try {
+    const res = await fetch("/notices");
+    const data = await res.json();
+
+    const systemStatus = data.system_status || "--";
+    const lastUpdate = data.last_update || "--";
+    const protectionLists = data.protection_lists || "--";
+
+    list.innerHTML = `
+      <li><strong>System Status:</strong> ${escapeHtml(systemStatus)}</li>
+      <li><strong>Last Activity Update:</strong> ${escapeHtml(lastUpdate)}</li>
+      <li><strong>Protection Lists:</strong> ${escapeHtml(protectionLists)}</li>
+    `;
+  } catch (err) {
+    console.error("Failed to load notices:", err);
+    list.innerHTML = `
+      <li>Unable to load system notices.</li>
+    `;
+  }
+}
+
 async function loadStats() {
   try {
     const res = await fetch("/stats");
