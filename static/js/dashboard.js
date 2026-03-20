@@ -90,9 +90,9 @@ async function loadNotices() {
     const protectionLists = data.protection_lists || "--";
 
     list.innerHTML = `
-      <li><strong>System Status:</strong> ${escapeHtml(systemStatus)}</li>
-      <li><strong>Last Activity Update:</strong> ${escapeHtml(lastUpdate)}</li>
-      <li><strong>Protection Lists:</strong> ${escapeHtml(protectionLists)}</li>
+      <li><span class="label">System Status</span><span class="value">${escapeHtml(systemStatus)}</span></li>
+      <li><span class="label">Last Activity Update</span><span class="value">${escapeHtml(lastUpdate)}</span></li>
+      <li><span class="label">Protection Lists</span><span class="value">${escapeHtml(protectionLists)}</span></li>
     `;
   } catch (err) {
     console.error("Failed to load notices:", err);
