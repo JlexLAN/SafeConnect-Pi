@@ -21,7 +21,8 @@ html, body {
     background: var(--page-bg);
     color: var(--text);
     font-family: "Segoe UI", system-ui, sans-serif;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 .page {
@@ -63,20 +64,30 @@ html, body {
 
 /* MAIN GRID: use space better on large screens */
 .grid {
-    flex:1;
-    min-height: 0;    
-    display: grid;
-    grid-template-columns: 1fr 1.5fr;
-
-    /* Top row fixed height, middle row expands, bottom row compact */
-    grid-template-rows: 190px 1fr 90px;
-    gap: 12px;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  grid-template-rows: 190px minmax(290px, 1fr) 150px;
+  grid-template-areas:
+    "overview righttop"
+    "devices blocked"
+    "summary notices";
+  gap: 12px;
+  align-items: stretch;
 }
 
 .grid > * {
   min-height: 0;
   min-width: 0;
 }
+
+.dns-overview { grid-area: overview; }
+.right-top { grid-area: righttop; }
+.devices { grid-area: devices; }
+.blocked-recent { grid-area: blocked; }
+.blocked-summary { grid-area: summary; }
+.notices { grid-area: notices; }
 
 /* Give sections full height inside grid cells */
 .dns-overview,
@@ -183,8 +194,8 @@ h2 {
 .blocked-recent {
   display: flex;
   flex-direction: column;
-  max-height: 290px;
-  overflow-y: auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* This wrapper scrolls, keeping box height stable */
@@ -267,17 +278,28 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
 .note { padding: 8px 12px; font-size: 12px; }
 
-.blocked-summary { padding: 0; min-height: 154px;}
+ 
 .summary-row { margin: 0; padding: 20px 26px 10px; font-size: 13px;}
 
-.notices { padding: 0; grid-row: span 2;}
-.notices ul { list-style: none; margin: 0; padding: 16px 20px; font-size: 13px; }
-.notices li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #e6e6e6;}
+.blocked-summary,
+.notices { 
+  padding: 0;
+  min-height: 150px;
+}
+.notices ul { list-style: none; margin: 0; padding: 14px 20px; font-size: 13px; }
+.notices li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid #e6e6e6;}
 .notices li:last-child {
   border-bottom: none;
 }
+
+.notices .label {
+  font-weight: 600;
+  color: var(--text);
+}
+
 .notices .value {
   color: #555;
+  text-align: right;
 }
 .muted { color: var(--muted); }
 
@@ -304,7 +326,14 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
   .grid {
     grid-template-columns: 1fr;
-    grid-template-rows: auto; /* let content size naturally */
+    grid-template-rows: auto;
+    grid-template-areas:
+      "overview"
+      "righttop"
+      "devices"
+      "blocked"
+      "summary"
+      "notices";
   }
 
   .right-top {
