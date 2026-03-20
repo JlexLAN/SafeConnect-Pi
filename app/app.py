@@ -115,7 +115,7 @@ def get_active_devices(window_minutes: int = 15):
         if last_seen_dt is None:
             continue
 
-        if last_seen_dt >= cutoff:
+        if last_seen_dt >= cutoff and row["client_ip"] != "127.0.0.1":
             devices.append({
                 "client_ip": row["client_ip"],
                 "hostname": "--",

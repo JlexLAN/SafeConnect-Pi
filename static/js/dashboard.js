@@ -42,6 +42,40 @@ function markFailure() {
   lastCycleHadFailure = true;
 }
 
+async function loadDevices() {
+  const tbody = document.getElementById("devicesTableBody");
+  if (!tbody) return;
+
+  try {
+    const res = await fetch("/devices");
+    const data = await res.json();
+    const devices = Array.isArray(data.devices) ? data.devices : [];
+
+    if (devices.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="3">No active devices in the last 15 minutes.</td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = devices.map((device) => `
+      <tr>
+        <td>${escapeHtml(device.client_ip || "--")}</td>
+        <td>${escapeHtml(device.hostname || "--")}</td>
+        <td>${escapeHtml(`Active • ${device.blocked_queries ?? 0} blocked`)}</td>
+      </tr>
+    `).join("");
+  } catch (err) {
+    console.error("Failed to load devices:", err);
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="3">Unable to load device data.</td>
+      </tr>
+    `;
+  }
+}
 async function loadStats() {
   try {
     const res = await fetch("/stats");
@@ -258,6 +292,7 @@ async function refreshAll() {
 
   await Promise.all([
     loadStats(),
+    loadDevices(),
     loadTopDomains(),
     loadRecent(),
   ]);
