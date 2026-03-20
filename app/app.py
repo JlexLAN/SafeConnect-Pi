@@ -2,6 +2,7 @@ from flask import Flask, jsonify, render_template, g
 import sqlite3
 import os
 from datetime import datetime, timedelta
+import socket
 
 DB_PATH = os.environ.get("SAFECONNECT_DB", "data/dns_logs.db")
 
@@ -84,6 +85,7 @@ def parse_syslog_timestamp(ts: str):
         return None
 
 
+
 def get_active_devices(window_minutes: int = 15):
     """
     Build a recent device list from DNS events.
@@ -118,7 +120,7 @@ def get_active_devices(window_minutes: int = 15):
         if last_seen_dt >= cutoff and row["client_ip"] != "127.0.0.1":
             devices.append({
                 "client_ip": row["client_ip"],
-                "hostname": "--",
+                "hostname": resolve_hostname(row["client_ip"]),
                 "status": "Active",
                 "last_seen": last_seen_raw,
                 "total_queries": row["total_queries"],
@@ -126,6 +128,17 @@ def get_active_devices(window_minutes: int = 15):
             })
 
     return devices
+
+def resolve_hostname(ip: str) -> str:
+    """
+    Best-effort reverse lookup for a client IP.
+    Returns '--' if the hostname cannot be resolved.
+    """
+    try:
+        hostname, _, _ = socket.gethostbyaddr(ip)
+        return hostname
+    except Exception:
+        return "--"
 
 @app.route("/")
 def home():
