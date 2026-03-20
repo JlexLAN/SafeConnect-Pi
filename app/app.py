@@ -153,6 +153,42 @@ def resolve_hostname(ip: str) -> str:
     except Exception:
         return "--"
 
+def get_system_notices():
+    """
+    Return simple operational notice data for the dashboard.
+    """
+    conn = get_db()
+    row = conn.execute(
+        """
+        SELECT MAX(timestamp) AS last_ingestion
+        FROM dns_events
+        """
+    ).fetchone()
+
+    last_ingestion = row["last_ingestion"] if row and row["last_ingestion"] else None
+
+     # Determine system status based on recency
+    status = "No recent activity detected"
+
+    if last_ingestion:
+        try:
+            last_dt = datetime.strptime(last_ingestion, "%b %d %H:%M:%S")
+            now = datetime.now().replace(year=last_dt.year)
+
+            if now - last_dt < timedelta(minutes=5):
+                status = "Monitoring network activity"
+            else:
+                status = "No recent activity detected"
+        except Exception:
+            status = "Monitoring network activity"
+
+    return {
+        "system_status": status,
+        "last_update": last_ingestion or "--",
+        "protection_lists": "Active (basic)"  # placeholder
+    }
+
+
 @app.route("/")
 def home():
     return "SafeConnect-Pi Dashboard Backend Running\n"
@@ -241,6 +277,10 @@ def devices():
     return jsonify({
         "devices": get_active_devices(window_minutes=15)
     })
+
+@app.route("/notices")
+def notices():
+    return jsonify(get_system_notices())
 
 @app.route("/dashboard")
 def dashboard():
