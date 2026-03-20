@@ -319,6 +319,7 @@ async function refreshAll() {
   await Promise.all([
     loadStats(),
     loadDevices(),
+    loadNotices(),
     loadTopDomains(),
     loadRecent(),
   ]);
@@ -330,5 +331,7 @@ async function refreshAll() {
 }
 
 // Initial load + interval
-refreshAll();
-setInterval(refreshAll, 10000);
+document.addEventListener("DOMContentLoaded", () => {
+  refreshAll();
+  setInterval(refreshAll, 10000);
+});
