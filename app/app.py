@@ -120,7 +120,7 @@ def get_active_devices(window_minutes: int = 15):
         if last_seen_dt >= cutoff and row["client_ip"] != "127.0.0.1":
             devices.append({
                 "client_ip": row["client_ip"],
-                "hostname": resolve_hostname(row["client_ip"]),
+                "hostname": get_device_name(row["client_ip"]),
                 "status": "Active",
                 "last_seen": last_seen_raw,
                 "total_queries": row["total_queries"],
@@ -128,6 +128,19 @@ def get_active_devices(window_minutes: int = 15):
             })
 
     return devices
+
+DEVICE_ALIASES = {
+    "192.168.220.134": "john-Ubuntu-HelpDesk",
+}
+def get_device_name(ip: str) -> str:
+    """
+    Return a friendly device name if one is known.
+    Falls back to reverse DNS, then '--'.
+    """
+    if ip in DEVICE_ALIASES:
+        return DEVICE_ALIASES[ip]
+
+    return resolve_hostname(ip)
 
 def resolve_hostname(ip: str) -> str:
     """
