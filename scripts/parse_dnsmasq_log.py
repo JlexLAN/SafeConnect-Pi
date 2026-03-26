@@ -51,22 +51,22 @@ CATEGORY_RULES = {
 }
 
 DEFAULT_BLOCK_CATEGORY = "policy"
-DEFAULT_BLOCK_REASON = "This domain was blocked based on SafeConnect filtering rules."
+DEFAULT_BLOCK_REASON = "This domain is blocked as part of the SafeConnect Extended Protection list."
 
 ACTIVE_BLOCK_SOURCE = "SafeConnect Extended Protection list"
 
 CATEGORY_EXPLANATIONS = {
-    "adult": "This domain is associated with adult websites and is blocked to protect users from inappropriate material.",
+    "adult": "This domain is associated with adult content and is blocked as part of the SafeConnect Extended Protection list.",
     
-    "malware": "This domain is known to distribute malicious software and is blocked to prevent device compromise.",
+    "malware": "This domain is known to distribute malicious software and is blocked as part of the SafeConnect Extended Protection list.",
     
-    "phishing": "This domain may attempt to steal personal information such as passwords or financial data.",
+    "phishing": "This domain may be associated with phishing activity and is blocked as part of the SafeConnect Extended Protection list.",
     
-    "gambling": "This domain is related to gambling services and is blocked based on network policy.",
+    "gambling": "This domain is related to gambling services and is blocked as part of the SafeConnect Extended Protection list.",
     
-    "social media": "This domain is associated with social media platforms and may be restricted during focused usage periods.",
+    "social media": "This domain is associated with social media platforms and may be blocked as part of the SafeConnect Extended Protection list.",
     
-    "ads/tracking": "This domain is used for advertising or tracking user behaviour across websites."
+    "ads/tracking": "This domain is associated with advertising or tracking and is blocked as part of the SafeConnect Extended Protection list."
 }
 
 
@@ -81,7 +81,7 @@ def classify_block(domain: str):
             if kw in d:
                 reason = CATEGORY_EXPLANATIONS.get(
                     category,
-                    "This domain was blocked based on network filtering rules."
+                    "This domain is blocked as part of the SafeConnect Extended Protection list."
                 )
 
                 return category, reason, ACTIVE_BLOCK_SOURCE
