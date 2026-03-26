@@ -1,4 +1,7 @@
 # Example blocklist for SafeConnect-Pi
 example.com
 badexample.test
-
+tool.acces-vod.com
+accescredtrust.online
+matomo.accesive.com
+access-analyze.org
