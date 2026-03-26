@@ -46,7 +46,21 @@ CATEGORY_RULES = {
 }
 
 DEFAULT_BLOCK_CATEGORY = "policy"
-DEFAULT_BLOCK_REASON = "Blocked by DNS policy (sinkhole response)"
+DEFAULT_BLOCK_REASON = "This domain was blocked based on SafeConnect filtering rules."
+
+CATEGORY_EXPLANATIONS = {
+    "Adult Content": "This domain is associated with adult websites and is blocked to protect users from inappropriate material.",
+    
+    "Malware": "This domain is known to distribute malicious software and is blocked to prevent device compromise.",
+    
+    "Phishing": "This domain may attempt to steal personal information such as passwords or financial data.",
+    
+    "Gambling": "This domain is related to gambling services and is blocked based on network policy.",
+    
+    "Social Media": "This domain is associated with social media platforms and may be restricted during focused usage periods.",
+    
+    "Ads/Tracking": "This domain is used for advertising or tracking user behaviour across websites."
+}
 
 def classify_block(domain: str):
     """
@@ -57,7 +71,12 @@ def classify_block(domain: str):
     for category, keywords in CATEGORY_RULES.items():
         for kw in keywords:
             if kw in d:
-                return category, f"Matched keyword '{kw}'"
+                reason = CATEGORY_EXPLANATIONS.get(
+                    category,
+                    "This domain was blocked based on network filtering rules."
+                )
+
+                return category, reason
     return DEFAULT_BLOCK_CATEGORY, DEFAULT_BLOCK_REASON
 
 
