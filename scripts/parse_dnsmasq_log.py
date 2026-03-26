@@ -47,11 +47,13 @@ CATEGORY_RULES = {
                  "login-portal"],
     "social media": ["facebook", "instagram", "messenger", "m.facebook", "twitter", "x.com", "tiktok", "reddit", "linkedin", "snapchat", "whatsapp", 
                      "discord", "pinterest", "tumblr"],
-    "ads/tracking": ["utm_", "gclid", "fbclid", "affid", "msclkid" ".ads.", "/ads/", "ads.", "adserver", "adclick", "marketing", "adservice"]
+    "ads/tracking": ["utm_", "gclid", "fbclid", "affid", "msclkid", ".ads.", "/ads/", "ads.", "adserver", "adclick", "marketing", "adservice"]
 }
 
 DEFAULT_BLOCK_CATEGORY = "policy"
 DEFAULT_BLOCK_REASON = "This domain was blocked based on SafeConnect filtering rules."
+
+ACTIVE_BLOCK_SOURCE = "SafeConnect Extended Protection list"
 
 CATEGORY_EXPLANATIONS = {
     "adult": "This domain is associated with adult websites and is blocked to protect users from inappropriate material.",
@@ -67,12 +69,13 @@ CATEGORY_EXPLANATIONS = {
     "ads/tracking": "This domain is used for advertising or tracking user behaviour across websites."
 }
 
+
 def classify_block(domain: str):
     """
-    Return (block_category, block_reason) for a blocked domain.
-    Phase 9 uses simple keyword rules (extensible later).
+    Return (block_category, block_reason, block_source) for a blocked domain.
     """
     d = domain.lower()
+
     for category, keywords in CATEGORY_RULES.items():
         for kw in keywords:
             if kw in d:
@@ -81,8 +84,13 @@ def classify_block(domain: str):
                     "This domain was blocked based on network filtering rules."
                 )
 
-                return category, reason
-    return DEFAULT_BLOCK_CATEGORY, DEFAULT_BLOCK_REASON
+                return category, reason, ACTIVE_BLOCK_SOURCE
+            
+    return (
+        DEFAULT_BLOCK_CATEGORY, 
+        DEFAULT_BLOCK_REASON,
+        ACTIVE_BLOCK_SOURCE
+    )
 
 
 def init_db(conn):
@@ -99,7 +107,8 @@ def init_db(conn):
             response_ip TEXT,
             event_key TEXT,
             block_category TEXT,
-            block_reason TEXT
+            block_reason TEXT,
+            block_source TEXT
         );
         """
     )
@@ -107,6 +116,10 @@ def init_db(conn):
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_dns_events_event_key ON dns_events(event_key);"
     )
+    try:
+        conn.execute("ALTER TABLE dns_events ADD COLUMN block_source TEXT")
+    except sqlite3.OperationalError:
+        pass
     conn.commit()
 
 def main():
@@ -171,7 +184,7 @@ def main():
 
                 q_ts, client, qtype = last_query[domain]
 
-                if response == "0.0.0.0":
+                if response in {"0.0.0.0", "::"}:
                     action = "blocked"
                 else:
                     action = "allowed"
@@ -183,16 +196,18 @@ def main():
                 # Phase 9: enrich blocked events with category + reason
                 block_category = None
                 block_reason = None
+                block_source = None
+
                 if action == "blocked":
-                    block_category, block_reason = classify_block(domain)
+                    block_category, block_reason, block_source = classify_block(domain)
 
                 cur = conn.execute(
                     """
                     INSERT OR IGNORE INTO dns_events
-                    (timestamp, client_ip, query_type, domain, action, response_ip, event_key, block_category, block_reason)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (timestamp, client_ip, query_type, domain, action, response_ip, event_key, block_category, block_reason, block_source)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (q_ts, client, qtype, domain, action, response, event_key, block_category, block_reason),
+                    (q_ts, client, qtype, domain, action, response, event_key, block_category, block_reason, block_source),
                 )
                 if cur.rowcount == 1:
                     inserted += 1
