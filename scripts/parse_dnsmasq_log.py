@@ -43,23 +43,28 @@ CATEGORY_RULES = {
     "adult": ["adult", "porn", "xxx", "sex"],
     "gambling": ["bet", "casino", "poker"],
     "malware": ["phish", "malware", "exploit"],
+    "phishing": ["-", "--", "-login", "verify-identity", "suspended-notice", "secure-login-gateway", "wallet-connect", 
+                 "login-portal"],
+    "social media": ["facebook", "instagram", "messenger", "m.facebook", "twitter", "x.com", "tiktok", "reddit", "linkedin", "snapchat", "whatsapp", 
+                     "discord", "pinterest", "tumblr"],
+    "ads/tracking": ["utm_", "gclid", "fbclid", "affid", "msclkid" ".ads.", "/ads/", "ads.", "adserver", "adclick", "marketing", "adservice"]
 }
 
 DEFAULT_BLOCK_CATEGORY = "policy"
 DEFAULT_BLOCK_REASON = "This domain was blocked based on SafeConnect filtering rules."
 
 CATEGORY_EXPLANATIONS = {
-    "Adult Content": "This domain is associated with adult websites and is blocked to protect users from inappropriate material.",
+    "adult": "This domain is associated with adult websites and is blocked to protect users from inappropriate material.",
     
-    "Malware": "This domain is known to distribute malicious software and is blocked to prevent device compromise.",
+    "malware": "This domain is known to distribute malicious software and is blocked to prevent device compromise.",
     
-    "Phishing": "This domain may attempt to steal personal information such as passwords or financial data.",
+    "phishing": "This domain may attempt to steal personal information such as passwords or financial data.",
     
-    "Gambling": "This domain is related to gambling services and is blocked based on network policy.",
+    "gambling": "This domain is related to gambling services and is blocked based on network policy.",
     
-    "Social Media": "This domain is associated with social media platforms and may be restricted during focused usage periods.",
+    "social media": "This domain is associated with social media platforms and may be restricted during focused usage periods.",
     
-    "Ads/Tracking": "This domain is used for advertising or tracking user behaviour across websites."
+    "ads/tracking": "This domain is used for advertising or tracking user behaviour across websites."
 }
 
 def classify_block(domain: str):
