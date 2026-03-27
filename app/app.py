@@ -286,7 +286,9 @@ def notices():
 def dashboard():
     return render_template("dashboard.html")
 
-
+@app.route("/blocklists")
+def blocklists_page():
+    return render_template("blocklists.html")
 
 if __name__ == "__main__":
     ensure_dev_data()

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SafeConnect-Pi Blocklists</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+  <div class="page page-blocklists">
+    <!-- HEADER BAR -->
+    <header class="topbar box">
+      <div class="brand">SafeConnect-<span class="brand-accent">Pi</span></div>
+
+      <nav class="title-nav" aria-label="Primary navigation">
+        <a href="{{ url_for('dashboard') }}" class="nav-link">
+          Local DNS Protection Dashboard
+        </a>
+        <a href="{{ url_for('blocklists_page') }}" class="nav-link nav-link-active">
+          Manage Blocklists
+        </a>
+      </nav>
+
+      <div class="mode">
+        <label for="modeSelect">Mode:</label>
+        <select id="modeSelect" disabled>
+          <option selected>DNS Filtering</option>
+        </select>
+      </div>
+
+      <div class="refresh">Last refresh: <span id="lastRefresh">--</span></div>
+    </header>
+
+    <main class="blocklists-layout">
+      <!-- BLOCKLISTS PANEL -->
+      <section class="box blocklists-panel" aria-labelledby="blocklistsTitle">
+        <h2 id="blocklistsTitle">Blocklists</h2>
+
+        <div class="tableWrap blocklists-table-wrap">
+          <table aria-label="Configured blocklists">
+            <thead>
+              <tr>
+                <th>Blocklist Source</th>
+                <th>Format</th>
+                <th>Enable / Disable</th>
+                <th>Remove</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="muted" colspan="4">Blocklist entries will appear here.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel-actions">
+          <button type="button" class="action-btn" disabled>Add Blocklist</button>
+          <button type="button" class="action-btn" disabled>Apply / Update</button>
+        </div>
+      </section>
+
+      <!-- WHITELIST PANEL -->
+      <section class="box whitelist-panel" aria-labelledby="whitelistTitle">
+        <h2 id="whitelistTitle">Whitelist</h2>
+
+        <div class="tableWrap whitelist-table-wrap">
+          <table aria-label="Whitelisted domains">
+            <thead>
+              <tr>
+                <th>Domain</th>
+                <th>Enable / Disable</th>
+                <th>Remove</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="muted" colspan="3">Whitelisted domains will appear here.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel-actions">
+          <button type="button" class="action-btn" disabled>Add Domain</button>
+          <button type="button" class="action-btn" disabled>Apply / Update</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- FOOTER BAR -->
+    <footer class="footer box">
+      <span>SafeConnect-Pi</span>
+      <span>Prototype Dashboard</span>
+      <span>&copy; 2026</span>
+    </footer>
+  </div>
+</body>
+</html>
