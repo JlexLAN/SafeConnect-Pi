@@ -12,8 +12,23 @@
     <!-- HEADER BAR -->
     <header class="topbar box">
       <div class="brand">SafeConnect-<span class="brand-accent">Pi</span></div>
-      <div class="title">Local DNS Protection Dashboard</div>
-      <div class="mode">Mode: <strong id="modeText">DNS Filtering</strong></div>
+
+      <nav class="title-nav" aria-label="Primary navigation">
+        <a href="{{ url_for('dashboard') }}" class="nav-link nav-link-active">
+          Local DNS Protection Dashboard
+        </a>
+        <a href="{{ url_for('blocklists_page') }}" class="nav-link">
+          Manage Blocklists
+        </a>
+      </nav>
+
+      <div class="mode">
+        <label for="modeSelect">Mode:</label>
+        <select id="modeSelect" disabled>
+          <option selected>DNS Filtering</option>
+        </select>
+      </div>
+
       <div class="refresh">Last refresh: <span id="lastRefresh">--</span></div>
     </header>
 
