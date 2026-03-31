@@ -1,5 +1,5 @@
 from flask import Flask, jsonify, render_template, g
-from blocklist_manager import load_blocklist_sources
+from blocklist_manager import load_blocklist_sources, load_whitelist_entries
 import sqlite3
 import os
 from datetime import datetime, timedelta
@@ -290,7 +290,8 @@ def dashboard():
 @app.route("/blocklists")
 def blocklists_page():
     blocklists = load_blocklist_sources()
-    return render_template("blocklists.html", blocklists=blocklists)
+    whitelist = load_whitelist_entries()
+    return render_template("blocklists.html", blocklists=blocklists, whitelist=whitelist)
 
 if __name__ == "__main__":
     ensure_dev_data()

@@ -86,20 +86,39 @@
         <h2 id="whitelistTitle">Whitelist</h2>
 
         <div class="tableWrap whitelist-table-wrap">
-          <table aria-label="Whitelisted domains">
+          <table aria-label="Whitelisted domains" class="whitelist-table">
             <thead>
               <tr>
-                <th>Domain</th>
-                <th>Enable / Disable</th>
-                <th>Remove</th>
+                <th class="col-domain">Domain</th>
+                <th class="col-toggle">Enable / Disable</th>
+                <th class="col-remove">Remove</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td class="muted" colspan="3">Whitelisted domains will appear here.</td>
-              </tr>
+              {% if whitelist %}
+                {% for item in whitelist %}
+                <tr>
+                  <td class="col-domain">{{ item.domain }}</td>
+                  <td class="col-toggle">
+                    {% if item.enabled %}
+                      <span class="status-pill status-enabled">Enabled</span>
+                    {% else %}
+                      <span class="status-pill status-disabled">Disabled</span>
+                    {% endif %}
+                  </td>
+                  <td class="col-remove">
+                    <span class="muted">--</span>
+                  </td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td class="muted" colspan="3">No whitelisted domains configured.</td>
+                </tr>
+              {% endif %}
             </tbody>
           </table>
+            
         </div>
 
         <div class="panel-actions">

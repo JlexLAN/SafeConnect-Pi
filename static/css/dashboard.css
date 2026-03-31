@@ -159,9 +159,12 @@ html, body {
 }
 
 /* Blocklists table column sizing */
-.blocklists-table {
+.blocklists-table,
+.whitelist-table {
   width: 100%;
   table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 .blocklists-table .col-source {
@@ -189,10 +192,58 @@ html, body {
 
 .blocklists-table th.col-remove,
 .blocklists-table td.col-remove {
-  width: 55px;
+  width: 70px;
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
+}
+
+/* Whitelist table sizing and alignment */
+.whitelist-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.whitelist-table .col-domain {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.whitelist-table th.col-toggle,
+.whitelist-table td.col-toggle {
+  width: 130px;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.whitelist-table th.col-remove,
+.whitelist-table td.col-remove {
+  width: 70px;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.whitelist-table th.col-domain,
+.whitelist-table td.col-domain {
+  vertical-align: middle;
+}
+
+/* Make table header stick while body scrolls */
+.blocklists-table thead th,
+.whitelist-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  border-top: 1px solid var(--border); /* important so it doesn't go transparent */
+}
+
+.blocklists-table thead th,
+.whitelist-table thead th {
+  border-bottom: 2px solid var(--border);
 }
 
 
