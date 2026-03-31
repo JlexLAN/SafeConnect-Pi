@@ -1,0 +1,14 @@
+[
+  {
+    "id": "hagezi-pro",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/dnsmasq/pro.txt",
+    "format": "dnsmasq",
+    "enabled": true
+  },
+  {
+    "id": "hagezi-social",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/dnsmasq/social.txt",
+    "format": "dnsmasq",
+    "enabled": true
+  }
+]

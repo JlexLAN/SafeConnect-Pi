@@ -38,19 +38,39 @@
         <h2 id="blocklistsTitle">Blocklists</h2>
 
         <div class="tableWrap blocklists-table-wrap">
-          <table aria-label="Configured blocklists">
+          <table aria-label="Configured blocklists" class="blocklists-table">
+            
             <thead>
               <tr>
-                <th>Blocklist Source</th>
-                <th>Format</th>
-                <th>Enable / Disable</th>
-                <th>Remove</th>
+                <th class="col-source">Blocklist Source</th>
+                <th class="col-format">Format</th>
+                <th class="col-toggle">Enable / Disable</th>
+                <th class="col-remove">Remove</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td class="muted" colspan="4">Blocklist entries will appear here.</td>
-              </tr>
+              {% if blocklists %}
+                {% for item in blocklists %}
+                <tr>
+                  <td class="col-source">{{ item.source }}</td>
+                  <td class="col-format">{{ item.format }}</td>
+                  <td class="col-toggle">
+                    {% if item.enabled %}
+                      <span class="status-pill status-enabled">Enabled</span>
+                    {% else %}
+                      <span class="status-pill status-disabled">Disabled</span>
+                    {% endif %}
+                  </td>
+                  <td class="col-remove">
+                    <span class="muted">--</span>
+                  </td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td class="muted" colspan="4">No blocklist entries configured.</td>
+                </tr>
+              {% endif %}
             </tbody>
           </table>
         </div>
@@ -96,5 +116,6 @@
       <span>&copy; 2026</span>
     </footer>
   </div>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
 </body>
 </html>
