@@ -247,7 +247,6 @@ html, body {
 }
 
 
-
 .toggle-form {
   margin: 0;
 }
@@ -264,6 +263,18 @@ html, body {
 .toggle-pill:focus {
   outline: 1px solid var(--border);
   outline-offset: 1px;
+}
+
+.remove-btn {
+  background: transparent;
+  border: none;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.remove-btn:hover {
+  transform: scale(1.1);
 }
 
 .dns-overview { grid-area: overview; }

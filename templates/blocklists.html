@@ -114,7 +114,10 @@
                     </form>
                   </td>
                   <td class="col-remove">
-                    <span class="muted">--</span>
+                    <form method="post" action="{{ url_for('whitelist_remove') }}">
+                      <input type="hidden" name="entry_id" value="{{ item.id }}">
+                      <button type="submit" class="remove-btn" title="Remove">🗑️</button>
+                    </form>
                   </td>
                 </tr>
                 {% endfor %}

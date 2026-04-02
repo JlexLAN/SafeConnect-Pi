@@ -65,6 +65,18 @@ def save_whitelist_entries(entries: list) -> None:
     with whitelist_file.open("w", encoding="utf-8") as f:
         json.dump(entries, f, indent=2)
 
+def remove_whitelist_entry(entry_id: str) -> bool:
+    """Remove a whitelist entry by id."""
+    entries = load_whitelist_entries()
+
+    new_entries = [e for e in entries if e.get("id") != entry_id]
+
+    if len(new_entries) != len(entries):
+        save_whitelist_entries(new_entries)
+        return True
+
+    return False
+
 def toggle_whitelist_entry(entry_id: str) -> bool:
     """Toggle enabled state for a whitelist entry by id."""
     entries = load_whitelist_entries()

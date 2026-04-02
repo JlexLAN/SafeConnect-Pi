@@ -1,10 +1,5 @@
 [
   {
-    "id": "youtube",
-    "domain": "www.youtube.com",
-    "enabled": false
-  },
-  {
     "id": "bbc",
     "domain": "www.bbc.com",
     "enabled": true
