@@ -6,6 +6,7 @@ from blocklist_manager import (
     toggle_whitelist_entry,
     toggle_blocklist_entry,
     remove_whitelist_entry,
+    remove_blocklist_entry,
 )
 import sqlite3
 import os
@@ -306,6 +307,15 @@ def blocklist_toggle():
 
     if source:
         toggle_blocklist_entry(source)
+
+    return redirect(url_for("blocklists_page"))
+
+@app.route("/blocklist/remove", methods=["POST"])
+def blocklist_remove():
+    source = request.form.get("source", "").strip()
+
+    if source:
+        remove_blocklist_entry(source)
 
     return redirect(url_for("blocklists_page"))
 

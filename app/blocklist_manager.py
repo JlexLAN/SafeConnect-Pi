@@ -35,6 +35,18 @@ def toggle_blocklist_entry(source: str) -> bool:
 
     return False
 
+def remove_blocklist_entry(source: str) -> bool:
+    """Remove a blocklist entry by source."""
+    entries = load_blocklist_sources()
+
+    new_entries = [e for e in entries if e.get("source") != source]
+
+    if len(new_entries) != len(entries):
+        save_blocklist_sources(new_entries)
+        return True
+
+    return False
+
 def save_blocklist_sources(entries: list) -> None:
     """Save blocklist sources to JSON file."""
     with SOURCES_FILE.open("w", encoding="utf-8") as f:
