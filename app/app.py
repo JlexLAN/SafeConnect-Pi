@@ -4,6 +4,7 @@ from blocklist_manager import (
     load_blocklist_sources, 
     load_whitelist_entries,
     toggle_whitelist_entry,
+    toggle_blocklist_entry,
 )
 import sqlite3
 import os
@@ -297,6 +298,15 @@ def blocklists_page():
     blocklists = load_blocklist_sources()
     whitelist = load_whitelist_entries()
     return render_template("blocklists.html", blocklists=blocklists, whitelist=whitelist)
+
+@app.route("/blocklist/toggle", methods=["POST"])
+def blocklist_toggle():
+    source = request.form.get("source", "").strip()
+
+    if source:
+        toggle_blocklist_entry(source)
+
+    return redirect(url_for("blocklists_page"))
 
 @app.route("/whitelist/toggle", methods=["POST"])
 def whitelist_toggle():

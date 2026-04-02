@@ -9,6 +9,6 @@
     "id": "hagezi-social",
     "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/dnsmasq/social.txt",
     "format": "dnsmasq",
-    "enabled": true
+    "enabled": false
   }
 ]

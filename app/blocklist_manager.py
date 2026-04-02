@@ -23,6 +23,23 @@ def load_blocklist_sources() -> list:
 
     return []
 
+def toggle_blocklist_entry(source: str) -> bool:
+    """Toggle enabled state for a blocklist entry by source."""
+    entries = load_blocklist_sources()
+
+    for entry in entries:
+        if entry.get("source") == source:
+            entry["enabled"] = not entry.get("enabled", False)
+            save_blocklist_sources(entries)
+            return True
+
+    return False
+
+def save_blocklist_sources(entries: list) -> None:
+    """Save blocklist sources to JSON file."""
+    with SOURCES_FILE.open("w", encoding="utf-8") as f:
+        json.dump(entries, f, indent=2)
+
 def load_whitelist_entries() -> list:
     """Load whitelist entries from JSON file."""
     whitelist_file = BLOCKLIST_DIR / "whitelist.json"
