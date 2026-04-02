@@ -7,6 +7,7 @@ from blocklist_manager import (
     toggle_blocklist_entry,
     remove_whitelist_entry,
     remove_blocklist_entry,
+    add_whitelist_entry,
 )
 import sqlite3
 import os
@@ -325,6 +326,15 @@ def whitelist_toggle():
 
     if entry_id:
         toggle_whitelist_entry(entry_id)
+
+    return redirect(url_for("blocklists_page"))
+
+@app.route("/whitelist/add", methods=["POST"])
+def whitelist_add():
+    domain = request.form.get("domain", "").strip()
+
+    if domain:
+        add_whitelist_entry(domain)
 
     return redirect(url_for("blocklists_page"))
 

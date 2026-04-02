@@ -134,8 +134,18 @@
             
         </div>
 
-        <div class="panel-actions">
-          <button type="button" class="action-btn" disabled>Add Domain</button>
+        <div class="panel-actions panel-actions-form">
+          <form method="post" action="{{ url_for('whitelist_add') }}" class="add-entry-form">
+            <input
+              type="text"
+              name="domain"
+              class="entry-input"
+              placeholder="Enter domain to allow"
+              required
+            >
+            <button type="submit" class="action-btn">Add Domain</button>
+          </form>
+
           <button type="button" class="action-btn" disabled>Apply / Update</button>
         </div>
       </section>

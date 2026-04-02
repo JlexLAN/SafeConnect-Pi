@@ -265,6 +265,37 @@ html, body {
   outline-offset: 1px;
 }
 
+.panel-actions-form {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.add-entry-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.entry-input {
+  min-width: 260px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.entry-input:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .remove-btn {
   background: transparent;
   border: none;

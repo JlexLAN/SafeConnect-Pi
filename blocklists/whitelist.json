@@ -3,5 +3,15 @@
     "id": "bbc",
     "domain": "www.bbc.com",
     "enabled": true
+  },
+  {
+    "id": "66eb8baa",
+    "domain": "www.example.com",
+    "enabled": false
+  },
+  {
+    "id": "f58e720e",
+    "domain": "www.youtube.com",
+    "enabled": true
   }
 ]
