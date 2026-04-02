@@ -247,6 +247,25 @@ html, body {
 }
 
 
+
+.toggle-form {
+  margin: 0;
+}
+
+.toggle-pill {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.toggle-pill:hover {
+  filter: brightness(0.98);
+}
+
+.toggle-pill:focus {
+  outline: 1px solid var(--border);
+  outline-offset: 1px;
+}
+
 .dns-overview { grid-area: overview; }
 .right-top { grid-area: righttop; }
 .devices { grid-area: devices; }

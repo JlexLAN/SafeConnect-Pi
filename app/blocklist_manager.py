@@ -40,3 +40,22 @@ def load_whitelist_entries() -> list:
         pass
 
     return []
+
+def save_whitelist_entries(entries: list) -> None:
+    """Save whitelist entries to JSON file."""
+    whitelist_file = BLOCKLIST_DIR / "whitelist.json"
+
+    with whitelist_file.open("w", encoding="utf-8") as f:
+        json.dump(entries, f, indent=2)
+
+def toggle_whitelist_entry(entry_id: str) -> bool:
+    """Toggle enabled state for a whitelist entry by id."""
+    entries = load_whitelist_entries()
+
+    for entry in entries:
+        if entry.get("id") == entry_id:
+            entry["enabled"] = not entry.get("enabled", False)
+            save_whitelist_entries(entries)
+            return True
+
+    return False

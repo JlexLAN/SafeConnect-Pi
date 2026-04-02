@@ -1,5 +1,10 @@
 from flask import Flask, jsonify, render_template, g
-from blocklist_manager import load_blocklist_sources, load_whitelist_entries
+from flask import request, redirect, url_for
+from blocklist_manager import (
+    load_blocklist_sources, 
+    load_whitelist_entries,
+    toggle_whitelist_entry,
+)
 import sqlite3
 import os
 from datetime import datetime, timedelta
@@ -292,6 +297,17 @@ def blocklists_page():
     blocklists = load_blocklist_sources()
     whitelist = load_whitelist_entries()
     return render_template("blocklists.html", blocklists=blocklists, whitelist=whitelist)
+
+@app.route("/whitelist/toggle", methods=["POST"])
+def whitelist_toggle():
+    entry_id = request.form.get("entry_id", "").strip()
+
+    if entry_id:
+        toggle_whitelist_entry(entry_id)
+
+    return redirect(url_for("blocklists_page"))
+
+print(app.url_map)
 
 if __name__ == "__main__":
     ensure_dev_data()

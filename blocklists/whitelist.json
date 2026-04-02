@@ -2,11 +2,11 @@
   {
     "id": "youtube",
     "domain": "www.youtube.com",
-    "enabled": true
+    "enabled": false
   },
   {
     "id": "bbc",
     "domain": "www.bbc.com",
-    "enabled": false
+    "enabled": true
   }
 ]
