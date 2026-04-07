@@ -637,6 +637,25 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   font-weight: bold;
 }
 
+.flash-warning {
+  color: #7a5a00;
+  background: #f8f0cc;
+  border-color: #e2cf7a;
+}
+
+.flash-warning-detail {
+  color: #7a5a00;
+  background: #fff6d8;
+  border-color: #eadb95;
+  font-size: 12px;
+}
+
+.flash-error {
+  color: #7a1f1f;
+  background: #f8dede;
+  border-color: #d9a3a3;
+}
+
 @media (max-width: 1000px) {
   .blocklists-layout {
     grid-template-rows: auto auto;

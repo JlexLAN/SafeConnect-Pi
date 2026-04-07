@@ -348,19 +348,33 @@ def apply_blocklist_configuration() -> dict:
     Build and write the effective blocklist configuration.
     Returns a summary dict.
     """
-    domains, notices = build_effective_blocked_domains()
-    output_file = write_generated_blocklist(domains)
+    try:
+        domains, notices = build_effective_blocked_domains()
+        output_file = write_generated_blocklist(domains)
 
-    failed_sources = [n for n in notices if n.startswith("Failed to download:")]
-    loaded_sources = [n for n in notices if n.startswith("Loaded ")]
-    whitelist_notices = [n for n in notices if n.startswith("Applied ")]
+        failed_sources = [n for n in notices if n.startswith("Failed to download:")]
+        loaded_sources = [n for n in notices if n.startswith("Loaded ")]
+        whitelist_notices = [n for n in notices if n.startswith("Applied ")]
 
-    return {
-        "success": True,
-        "domain_count": len(domains),
-        "output_file": str(output_file),
-        "notices": notices,
-        "loaded_count": len(loaded_sources),
-        "failed_count": len(failed_sources),
-        "whitelist_count": len(whitelist_notices),
-    }
+        return {
+            "success": True,
+            "domain_count": len(domains),
+            "output_file": str(output_file),
+            "notices": notices,
+            "loaded_count": len(loaded_sources),
+            "failed_count": len(failed_sources),
+            "whitelist_count": len(whitelist_notices),
+            "failed_sources": failed_sources,
+        }
+    except Exception as exc:
+        return {
+            "success": False,
+            "domain_count": 0,
+            "output_file": "",
+            "notices": [],
+            "loaded_count": 0,
+            "failed_count": 0,
+            "whitelist_count": 0,
+            "failed_sources": [],
+            "error": str(exc),
+        }
