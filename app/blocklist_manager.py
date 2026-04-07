@@ -3,6 +3,7 @@ import json
 import uuid
 import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 BLOCKLIST_DIR = BASE_DIR / "blocklists"
@@ -10,9 +11,41 @@ SOURCES_FILE = BLOCKLIST_DIR / "sources.json"
 
 
 def is_valid_domain(domain: str) -> bool:
-    """Basic domain validation."""
-    pattern = r"^[a-z0-9.-]+\.[a-z]{2,}$"
-    return re.match(pattern, domain) is not None
+    """Basic validation for a domain-style hostname."""
+    pattern = r"^(?!-)(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}$"
+    return re.fullmatch(pattern, domain) is not None
+
+def is_valid_blocklist_url(source: str) -> bool:
+    """Basic validation for a blocklist URL."""
+    try:
+        parsed = urlparse(source.strip())
+        return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+    except Exception:
+        return False
+
+
+def add_blocklist_entry(source: str) -> bool:
+    """Add a new blocklist source if it does not already exist."""
+    source = source.strip()
+
+    if not source or not is_valid_blocklist_url(source):
+        return False
+
+    entries = load_blocklist_sources()
+
+    for entry in entries:
+        if entry.get("source", "").strip().lower() == source.lower():
+            return False
+
+    entries.append({
+        "id": str(uuid.uuid4())[:8],
+        "source": source,
+        "format": "dnsmasq",
+        "enabled": True
+    })
+
+    save_blocklist_sources(entries)
+    return True
 
 def load_blocklist_sources() -> list:
     """Load blocklist sources from JSON file."""
@@ -41,6 +74,8 @@ def toggle_blocklist_entry(source: str) -> bool:
             return True
 
     return False
+
+
 
 def remove_blocklist_entry(source: str) -> bool:
     """Remove a blocklist entry by source."""
@@ -96,6 +131,7 @@ def normalise_domain(domain: str) -> str:
 
     domain = domain.strip("/")
     return domain
+
 
 
 def add_whitelist_entry(domain: str) -> bool:

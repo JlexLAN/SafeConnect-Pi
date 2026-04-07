@@ -82,8 +82,18 @@
           </table>
         </div>
 
-        <div class="panel-actions">
-          <button type="button" class="action-btn" disabled>Add Blocklist</button>
+        <div class="panel-actions panel-actions-form">
+          <form method="post" action="{{ url_for('blocklist_add') }}" class="add-entry-form">
+            <input
+              type="url"
+              name="source"
+              class="entry-input"
+              placeholder="Enter blocklist URL"
+              required
+            >
+            <button type="submit" class="action-btn">Add Blocklist</button>
+          </form>
+
           <button type="button" class="action-btn" disabled>Apply / Update</button>
         </div>
       </section>
@@ -140,7 +150,7 @@
               type="text"
               name="domain"
               class="entry-input"
-              placeholder="Enter domain to allow"
+              placeholder="Enter domain to allow (e.g. bbc.com)"
               required
             >
             <button type="submit" class="action-btn">Add Domain</button>
