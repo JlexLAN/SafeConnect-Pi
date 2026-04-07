@@ -5,13 +5,13 @@
     "enabled": true
   },
   {
-    "id": "66eb8baa",
-    "domain": "www.example.com",
+    "id": "f58e720e",
+    "domain": "www.youtube.com",
     "enabled": false
   },
   {
-    "id": "f58e720e",
-    "domain": "www.youtube.com",
-    "enabled": true
+    "id": "584e6df7",
+    "domain": "example.com",
+    "enabled": false
   }
 ]

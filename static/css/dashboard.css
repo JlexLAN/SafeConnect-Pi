@@ -549,6 +549,20 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   min-height: calc(100vh - 20px);
 }
 
+.page-actions-global {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
+.page-actions-global form {
+  margin: 0;
+}
+
+.action-btn-primary {
+  min-width: 220px;
+}
+
 .blocklists-layout {
   
   min-height: 0;

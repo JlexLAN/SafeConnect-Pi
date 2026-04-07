@@ -93,8 +93,6 @@
             >
             <button type="submit" class="action-btn">Add Blocklist</button>
           </form>
-
-          <button type="button" class="action-btn" disabled>Apply / Update</button>
         </div>
       </section>
 
@@ -155,11 +153,17 @@
             >
             <button type="submit" class="action-btn">Add Domain</button>
           </form>
-
-          <button type="button" class="action-btn" disabled>Apply / Update</button>
         </div>
       </section>
     </main>
+
+    <div class="page-actions-global">
+      <form method="post" action="{{ url_for('blocklists_apply') }}">
+        <button type="submit" class="action-btn action-btn-primary">
+          Apply / Update Configuration
+        </button>
+      </form>
+    </div>
 
     <!-- FOOTER BAR -->
     <footer class="footer box">

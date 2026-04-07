@@ -9,6 +9,7 @@ from blocklist_manager import (
     remove_blocklist_entry,
     add_whitelist_entry,
     add_blocklist_entry,
+    apply_blocklist_configuration,
 )
 import sqlite3
 import os
@@ -328,6 +329,11 @@ def blocklist_remove():
     if source:
         remove_blocklist_entry(source)
 
+    return redirect(url_for("blocklists_page"))
+
+@app.route("/blocklists/apply", methods=["POST"])
+def blocklists_apply():
+    apply_blocklist_configuration()
     return redirect(url_for("blocklists_page"))
 
 @app.route("/whitelist/toggle", methods=["POST"])

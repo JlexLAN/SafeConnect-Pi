@@ -1,19 +1,13 @@
 [
   {
-    "id": "hagezi-pro",
+    "id": "39a43ddb",
     "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/dnsmasq/pro.txt",
     "format": "dnsmasq",
     "enabled": true
   },
   {
-    "id": "3ebbd8f0",
-    "source": "https://example.com/lists.txt",
-    "format": "dnsmasq",
-    "enabled": true
-  },
-  {
-    "id": "769c7880",
-    "source": "http://test.org/blocklist.conf",
+    "id": "9549f183",
+    "source": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/pro.txt",
     "format": "dnsmasq",
     "enabled": true
   }
