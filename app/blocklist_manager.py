@@ -351,9 +351,16 @@ def apply_blocklist_configuration() -> dict:
     domains, notices = build_effective_blocked_domains()
     output_file = write_generated_blocklist(domains)
 
+    failed_sources = [n for n in notices if n.startswith("Failed to download:")]
+    loaded_sources = [n for n in notices if n.startswith("Loaded ")]
+    whitelist_notices = [n for n in notices if n.startswith("Applied ")]
+
     return {
         "success": True,
         "domain_count": len(domains),
         "output_file": str(output_file),
         "notices": notices,
+        "loaded_count": len(loaded_sources),
+        "failed_count": len(failed_sources),
+        "whitelist_count": len(whitelist_notices),
     }

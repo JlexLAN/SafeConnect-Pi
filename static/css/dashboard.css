@@ -611,6 +611,32 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   cursor: default;
 }
 
+.flash-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.flash-message {
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 13px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.flash-success {
+  color: #1f5f2c;
+  background: #eaf4e8;
+  border-color: #b9d7b8;
+}
+
+.flash-success::before {
+  content: "✓ ";
+  font-weight: bold;
+}
+
 @media (max-width: 1000px) {
   .blocklists-layout {
     grid-template-rows: auto auto;

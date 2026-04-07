@@ -1,5 +1,5 @@
 from flask import Flask, jsonify, render_template, g
-from flask import request, redirect, url_for
+from flask import request, redirect, url_for, flash
 from blocklist_manager import (
     load_blocklist_sources, 
     load_whitelist_entries,
@@ -23,7 +23,7 @@ app = Flask(
     template_folder="../templates",
     static_folder="../static"
 )
-
+app.secret_key = "safeconnect-dev-key"
 
 def get_db():
     if "db" not in g:
@@ -333,7 +333,16 @@ def blocklist_remove():
 
 @app.route("/blocklists/apply", methods=["POST"])
 def blocklists_apply():
-    apply_blocklist_configuration()
+    result = apply_blocklist_configuration()
+
+    flash(
+        f"Configuration updated successfully. "
+        f"{result['domain_count']:,} domains blocked. "
+        f"{result['loaded_count']} source(s) loaded. "
+        f"{result['failed_count']} source(s) failed.",
+        "success"
+    )
+
     return redirect(url_for("blocklists_page"))
 
 @app.route("/whitelist/toggle", methods=["POST"])
