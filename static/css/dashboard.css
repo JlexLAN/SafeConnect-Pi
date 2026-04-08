@@ -566,11 +566,10 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 }
 
 .blocklists-layout {
-  
   min-height: 0;
   display: grid;
   grid-template-columns: 1fr;
-  grid-template-rows: minmax(320px, 1fr) 200px;
+  grid-template-rows: minmax(260px, 1fr) minmax(230px, 1fr);
   gap: 10px;
 }
 
@@ -580,6 +579,10 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+
+.whitelist-panel {
+  padding-bottom: 6px;
 }
 
 .blocklists-table-wrap,
