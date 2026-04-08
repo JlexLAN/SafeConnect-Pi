@@ -32,17 +32,19 @@
       <div class="refresh">Last refresh: <span id="lastRefresh">--</span></div>
     </header>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <section class="flash-messages" aria-label="System feedback">
-          {% for category, message in messages %}
-            <div class="flash-message flash-{{ category }}">
-              {{ message }}
-            </div>
-          {% endfor %}
-        </section>
-      {% endif %}
-    {% endwith %}
+    <section class="flash-slot" aria-label="System feedback">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-messages">
+            {% for category, message in messages %}
+              <div class="flash-message flash-{{ category }}">
+                {{ message }}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+    </section>
     
     <main class="blocklists-layout">
       <!-- BLOCKLISTS PANEL -->

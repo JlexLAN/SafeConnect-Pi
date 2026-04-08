@@ -546,7 +546,9 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
 /* Blocklists page layout */
 .page-blocklists {
-  min-height: calc(100vh - 20px);
+  height: calc(100vh - 20px);
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
 }
 
 .page-actions-global {
@@ -597,7 +599,7 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
 .action-btn {
   min-width: 120px;
-  padding: 8px 14px;
+  padding: 5px 12px;
   font-size: 13px;
   font-family: inherit;
   color: var(--text);
@@ -611,10 +613,17 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   cursor: default;
 }
 
+.flash-slot {
+  min-height: 44px;
+  display: flex;
+  align-items: flex-start;
+}
+
 .flash-messages {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
 }
 
 .flash-message {
