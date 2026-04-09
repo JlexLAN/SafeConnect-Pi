@@ -104,24 +104,28 @@ def get_active_devices(window_minutes=15):
     conn = get_db()
 
     rows = conn.execute("""
-        SELECT client_ip, COUNT(*) as total_queries,
-               SUM(CASE WHEN action='blocked' THEN 1 ELSE 0 END) as blocked_queries
+        SELECT client_ip,
+               COUNT(*) AS total_queries,
+               SUM(CASE WHEN action='blocked' THEN 1 ELSE 0 END) AS blocked_queries
         FROM (
             SELECT * FROM dns_events
             ORDER BY id DESC
             LIMIT 200
         )
         GROUP BY client_ip
+        ORDER BY total_queries DESC
     """).fetchall()
 
     devices = []
 
     for r in rows:
+        ip = r["client_ip"]
+        blocked_count = r["blocked_queries"] or 0
+
         devices.append({
-            "ip": r["client_ip"],
-            "total_queries": r["total_queries"],
-            "blocked_queries": r["blocked_queries"],
-            "status": "active"
+            "ip": ip,
+            "hostname": get_device_name(ip),
+            "status": f"Active • {blocked_count} blocked"
         })
 
     return devices
@@ -129,6 +133,8 @@ def get_active_devices(window_minutes=15):
 DEVICE_ALIASES = {
     "192.168.220.134": "john-Ubuntu-HelpDesk",
 }
+
+
 def get_device_name(ip: str) -> str:
     """
     Return a friendly device name if one is known.
@@ -153,24 +159,24 @@ def resolve_hostname(ip: str) -> str:
 def get_system_notices():
     conn = get_db()
 
-    rows = conn.execute("""
-        SELECT domain, block_category, block_reason
+    latest_event = conn.execute("""
+        SELECT timestamp
         FROM dns_events
-        WHERE action='blocked'
         ORDER BY id DESC
-        LIMIT 10
-    """).fetchall()
+        LIMIT 1
+    """).fetchone()
 
-    notices = []
+    try:
+        blocklists = load_blocklist_sources()
+        enabled_count = sum(1 for item in blocklists if item.get("enabled"))
+    except Exception:
+        enabled_count = 0
 
-    for r in rows:
-        notices.append({
-            "domain": r["domain"],
-            "category": r["block_category"],
-            "reason": r["block_reason"]
-        })
-
-    return notices
+    return {
+        "system_status": "Monitoring active",
+        "last_activity_update": latest_event["timestamp"] if latest_event else "--",
+        "protection_lists": f"{enabled_count} enabled"
+    }
 
 
 @app.route("/")
@@ -208,7 +214,8 @@ def stats():
     return jsonify({
         "total_events": total,
         "allowed": allowed,
-        "blocked": blocked
+        "blocked": blocked,
+        "most_blocked_domain": most_blocked
     })
 
 @app.route("/top-domains")
@@ -274,7 +281,7 @@ def dashboard():
 def blocklists_page():
     blocklists = load_blocklist_sources()
     whitelist = load_whitelist_entries()
-    deployment_status = read_deployment_status
+    deployment_status = read_deployment_status()
     return render_template("blocklists.html", blocklists=blocklists, whitelist=whitelist, deployment_status=deployment_status)
 
 @app.route("/blocklist/toggle", methods=["POST"])
