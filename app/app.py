@@ -100,47 +100,29 @@ def parse_syslog_timestamp(ts: str):
         return None
 
 
-
-def get_active_devices(window_minutes: int = 15):
-    """
-    Build a recent device list from DNS events.
-    A device is considered active if seen within the last window_minutes.
-    """
+def get_active_devices(window_minutes=15):
     conn = get_db()
-    rows = conn.execute(
-        """
-        SELECT
-            client_ip,
-            MAX(timestamp) AS last_seen,
-            COUNT(*) AS total_queries,
-            SUM(CASE WHEN action = 'blocked' THEN 1 ELSE 0 END) AS blocked_queries
-        FROM dns_events
-        WHERE client_ip IS NOT NULL AND client_ip != ''
-        GROUP BY client_ip
-        ORDER BY total_queries DESC
-        """
-    ).fetchall()
 
-    now = datetime.now()
-    cutoff = now - timedelta(minutes=window_minutes)
+    rows = conn.execute("""
+        SELECT client_ip, COUNT(*) as total_queries,
+               SUM(CASE WHEN action='blocked' THEN 1 ELSE 0 END) as blocked_queries
+        FROM (
+            SELECT * FROM dns_events
+            ORDER BY id DESC
+            LIMIT 200
+        )
+        GROUP BY client_ip
+    """).fetchall()
 
     devices = []
-    for row in rows:
-        last_seen_raw = row["last_seen"]
-        last_seen_dt = parse_syslog_timestamp(last_seen_raw)
 
-        if last_seen_dt is None:
-            continue
-
-        if last_seen_dt >= cutoff and row["client_ip"] != "127.0.0.1":
-            devices.append({
-                "client_ip": row["client_ip"],
-                "hostname": get_device_name(row["client_ip"]),
-                "status": "Active",
-                "last_seen": last_seen_raw,
-                "total_queries": row["total_queries"],
-                "blocked_queries": row["blocked_queries"] or 0
-            })
+    for r in rows:
+        devices.append({
+            "ip": r["client_ip"],
+            "total_queries": r["total_queries"],
+            "blocked_queries": r["blocked_queries"],
+            "status": "active"
+        })
 
     return devices
 
@@ -169,39 +151,26 @@ def resolve_hostname(ip: str) -> str:
         return "--"
 
 def get_system_notices():
-    """
-    Return simple operational notice data for the dashboard.
-    """
     conn = get_db()
-    row = conn.execute(
-        """
-        SELECT MAX(timestamp) AS last_ingestion
+
+    rows = conn.execute("""
+        SELECT domain, block_category, block_reason
         FROM dns_events
-        """
-    ).fetchone()
+        WHERE action='blocked'
+        ORDER BY id DESC
+        LIMIT 10
+    """).fetchall()
 
-    last_ingestion = row["last_ingestion"] if row and row["last_ingestion"] else None
+    notices = []
 
-     # Determine system status based on recency
-    status = "No recent activity detected"
+    for r in rows:
+        notices.append({
+            "domain": r["domain"],
+            "category": r["block_category"],
+            "reason": r["block_reason"]
+        })
 
-    if last_ingestion:
-        try:
-            last_dt = datetime.strptime(last_ingestion, "%b %d %H:%M:%S")
-            now = datetime.now().replace(year=last_dt.year)
-
-            if now - last_dt < timedelta(minutes=5):
-                status = "Monitoring network activity"
-            else:
-                status = "No recent activity detected"
-        except Exception:
-            status = "Monitoring network activity"
-
-    return {
-        "system_status": status,
-        "last_update": last_ingestion or "--",
-        "protection_lists": "Active (basic)"  # placeholder
-    }
+    return notices
 
 
 @app.route("/")
