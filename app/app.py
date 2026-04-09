@@ -10,6 +10,7 @@ from blocklist_manager import (
     add_whitelist_entry,
     add_blocklist_entry,
     apply_blocklist_configuration,
+    deploy_blocklist_to_dnsmasq
 )
 import sqlite3
 import os
@@ -335,6 +336,7 @@ def blocklist_remove():
 def blocklists_apply():
     result = apply_blocklist_configuration()
 
+    # If generation failed → stop immediately
     if not result.get("success"):
         flash(
             f"Configuration update failed. {result.get('error', 'Unknown error.')}",
@@ -342,27 +344,37 @@ def blocklists_apply():
         )
         return redirect(url_for("blocklists_page"))
 
-    if result["failed_count"] > 0:
+    # Generation succeeded → now deploy to dnsmasq
+    deployment_result = deploy_blocklist_to_dnsmasq()
+
+    # Deployment failed
+    if not deployment_result.get("success"):
         flash(
-            f"Configuration updated with warnings. "
-            f"{result['domain_count']:,} domains blocked. "
-            f"{result['loaded_count']} source(s) loaded. "
-            f"{result['failed_count']} source(s) failed.",
+            f"Configuration generated, but deployment failed: {deployment_result.get('message')}",
             "warning"
         )
-
-        for failed in result.get("failed_sources", []):
-            flash(failed, "warning-detail")
     else:
+        # Full success
         flash(
-            f"Configuration updated successfully. "
+            f"Configuration applied successfully. "
             f"{result['domain_count']:,} domains blocked. "
             f"{result['loaded_count']} source(s) loaded. "
             f"{result['failed_count']} source(s) failed.",
             "success"
         )
 
+    # Still show source warnings if they exist
+    if result["failed_count"] > 0:
+        flash(
+            f"{result['failed_count']} source(s) failed during update.",
+            "warning"
+        )
+
+        for failed in result.get("failed_sources", []):
+            flash(failed, "warning-detail")
+
     return redirect(url_for("blocklists_page"))
+
 
 @app.route("/whitelist/toggle", methods=["POST"])
 def whitelist_toggle():

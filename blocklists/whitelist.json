@@ -10,8 +10,24 @@
     "enabled": true
   },
   {
+
     "id": "e0cce9c4",
     "domain": "www.cheese.com",
     "enabled": true
+  },
+  {
+    "id": "b460288d",
+    "domain": "www.example.com",
+    "enabled": false
+  },
+  {
+    "id": "27a434a9",
+    "domain": "hostwindsdns.com",
+    "enabled": false
+  },
+  {
+    "id": "b80a20bc",
+    "domain": "monkeys.com",
+    "enabled": false
   }
 ]

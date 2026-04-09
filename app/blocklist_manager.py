@@ -13,6 +13,8 @@ BLOCKLIST_DIR = BASE_DIR / "blocklists"
 SOURCES_FILE = BLOCKLIST_DIR / "sources.json"
 GENERATED_DIR = BLOCKLIST_DIR / "generated"
 GENERATED_FILE = GENERATED_DIR / "safeconnect_blocklist.conf"
+GENERATED_BLOCKLIST_PATH = Path("blocklists/generated/safeconnect_blocklist.conf")
+LIVE_DNSMASQ_BLOCKLIST_PATH = Path("/etc/dnsmasq.d/safeconnect_blocklist.conf")
 
 def is_valid_domain(domain: str) -> bool:
     """Basic validation for a domain-style hostname."""
@@ -378,3 +380,56 @@ def apply_blocklist_configuration() -> dict:
             "failed_sources": [],
             "error": str(exc),
         }
+
+def deploy_blocklist_to_dnsmasq():
+    if not GENERATED_BLOCKLIST_PATH.exists():
+        return {
+            "success": False,
+            "message": "Generated blocklist file was not found."
+        }
+
+    try:
+        subprocess.run(
+            ["sudo", "cp", str(GENERATED_BLOCKLIST_PATH), str(LIVE_DNSMASQ_BLOCKLIST_PATH)],
+            check=True,
+            capture_output=True,
+            text=True
+        )
+
+        test_result = subprocess.run(
+            ["sudo", "dnsmasq", "--test"],
+            check=False,
+            capture_output=True,
+            text=True
+        )
+
+        if test_result.returncode != 0:
+            return {
+                "success": False,
+                "message": f"dnsmasq validation failed: {test_result.stderr.strip() or test_result.stdout.strip()}"
+            }
+
+        restart_result = subprocess.run(
+            ["sudo", "systemctl", "restart", "dnsmasq"],
+            check=False,
+            capture_output=True,
+            text=True
+        )
+
+        if restart_result.returncode != 0:
+            return {
+                "success": False,
+                "message": f"dnsmasq restart failed: {restart_result.stderr.strip() or restart_result.stdout.strip()}"
+            }
+
+        return {
+            "success": True,
+            "message": "Configuration applied and dnsmasq restarted successfully."
+        }
+
+    except Exception as exc:
+        return {
+            "success": False,
+            "message": f"Deployment error: {exc}"
+        }
+    
