@@ -10,7 +10,9 @@ from blocklist_manager import (
     add_whitelist_entry,
     add_blocklist_entry,
     apply_blocklist_configuration,
-    deploy_blocklist_to_dnsmasq
+    deploy_blocklist_to_dnsmasq,
+    write_deployment_status,
+    read_deployment_status   
 )
 import sqlite3
 import os
@@ -338,6 +340,11 @@ def blocklists_apply():
 
     # If generation failed → stop immediately
     if not result.get("success"):
+        write_deployment_status(
+            status="failed",
+            domain_count=0,
+            message=f"Configuration update failed. {result.get('error', 'Unknown error.')}"
+        )
         flash(
             f"Configuration update failed. {result.get('error', 'Unknown error.')}",
             "error"
@@ -349,12 +356,22 @@ def blocklists_apply():
 
     # Deployment failed
     if not deployment_result.get("success"):
+        write_deployment_status(
+            status="warning",
+            domain_count=result.get("domain_count", 0),
+            message=f"Configuration generated, but deployment failed: {deployment_result.get('message')}"
+        )
         flash(
             f"Configuration generated, but deployment failed: {deployment_result.get('message')}",
             "warning"
         )
     else:
         # Full success
+        write_deployment_status(
+            status="success",
+            domain_count=result.get("domain_count", 0),
+            message="Configuration applied successfully."
+        )
         flash(
             f"Configuration applied successfully. "
             f"{result['domain_count']:,} domains blocked. "
