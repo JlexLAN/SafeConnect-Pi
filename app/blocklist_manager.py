@@ -15,6 +15,7 @@ GENERATED_DIR = BLOCKLIST_DIR / "generated"
 GENERATED_FILE = GENERATED_DIR / "safeconnect_blocklist.conf"
 GENERATED_BLOCKLIST_PATH = Path("blocklists/generated/safeconnect_blocklist.conf")
 LIVE_DNSMASQ_BLOCKLIST_PATH = Path("/etc/dnsmasq.d/safeconnect_blocklist.conf")
+DEPLOYMENT_STATUS_PATH = BASE_DIR / "data" / "deployment_status.json"
 
 def is_valid_domain(domain: str) -> bool:
     """Basic validation for a domain-style hostname."""
@@ -46,6 +47,7 @@ def is_reachable_blocklist_url(source: str, timeout: int = 8) -> bool:
         return False
     except Exception:
         return False
+    
 
 def add_blocklist_entry(source: str) -> bool:
     """Add a new blocklist source if it does not already exist and is reachable."""
@@ -433,3 +435,47 @@ def deploy_blocklist_to_dnsmasq():
             "message": f"Deployment error: {exc}"
         }
     
+def write_deployment_status(status, domain_count=0, message=""):
+    """
+    Persist the latest deployment status so the UI can display
+    operational feedback beyond temporary flash messages.
+    """
+    
+    DEPLOYMENT_STATUS_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    payload = {
+        "last_applied": datetime.now().isoformat(timespec="seconds"),
+        "status": status,              # success / warning / failed
+        "domain_count": domain_count,
+        "message": message
+    }
+
+    with open(DEPLOYMENT_STATUS_PATH, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+
+
+def read_deployment_status():
+    """
+    Return the last known deployment status. If none exists yet,
+    return a safe default object.
+    """
+   
+
+    if not DEPLOYMENT_STATUS_PATH.exists():
+        return {
+            "last_applied": None,
+            "status": "unknown",
+            "domain_count": 0,
+            "message": "No deployment has been recorded yet."
+        }
+
+    try:
+        with open(DEPLOYMENT_STATUS_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return {
+            "last_applied": None,
+            "status": "failed",
+            "domain_count": 0,
+            "message": "Deployment status file could not be read."
+        }

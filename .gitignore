@@ -52,6 +52,7 @@ temp/
 test-output/
 dashboard_local.html
 blocklists_local.html
+data/deployment_status.json
 
 #Blocklists
 blocklists/*.conf
