@@ -9,6 +9,6 @@
     "id": "9549f183",
     "source": "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/pro.txt",
     "format": "dnsmasq",
-    "enabled": true
+    "enabled": false
   }
 ]

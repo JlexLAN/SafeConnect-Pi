@@ -10,8 +10,8 @@
     "enabled": true
   },
   {
-    "id": "b460288d",
-    "domain": "www.example.com",
-    "enabled": false
+    "id": "e0cce9c4",
+    "domain": "www.cheese.com",
+    "enabled": true
   }
 ]
