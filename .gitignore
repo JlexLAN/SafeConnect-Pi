@@ -56,4 +56,5 @@ blocklists_local.html
 #Blocklists
 blocklists/*.conf
 blocklists/*.txt
-blocklists/generated/safeconnect_blocklists.conf
+blocklists/generated/safeconnect_blocklist.conf
+
