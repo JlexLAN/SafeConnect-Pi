@@ -668,6 +668,7 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   border-color: #d9a3a3;
 }
 
+
 @media (max-width: 1000px) {
   .blocklists-layout {
     grid-template-rows: auto auto;

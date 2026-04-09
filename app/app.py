@@ -305,7 +305,8 @@ def dashboard():
 def blocklists_page():
     blocklists = load_blocklist_sources()
     whitelist = load_whitelist_entries()
-    return render_template("blocklists.html", blocklists=blocklists, whitelist=whitelist)
+    deployment_status = read_deployment_status
+    return render_template("blocklists.html", blocklists=blocklists, whitelist=whitelist, deployment_status=deployment_status)
 
 @app.route("/blocklist/toggle", methods=["POST"])
 def blocklist_toggle():
