@@ -175,9 +175,21 @@ function renderBlockedTableAndSummary(recentEvents) {
   
   if (!tbody) return;
 
-  const blocked = (recentEvents || [])
-    .filter(ev => String(ev.action || "").toLowerCase() === "blocked")
-    .slice(0, 10);
+  const blockedRaw = (recentEvents || [])
+    .filter(ev => String(ev.action || "").toLowerCase() === "blocked");
+
+  const seenDomains = new Set();
+  const blocked = [];
+
+  for (const ev of blockedRaw) {
+    const domainKey = String(ev.domain || "").toLowerCase().trim();
+    if (!domainKey || seenDomains.has(domainKey)) continue;
+
+    seenDomains.add(domainKey);
+    blocked.push(ev);
+
+    if (blocked.length >= 10) break;
+  }
 
   tbody.innerHTML = "";
 
