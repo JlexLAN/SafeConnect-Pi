@@ -169,6 +169,17 @@ async function loadTopDomains() {
   }
 }
 
+function getCategoryBadgeClass(category) {
+  const value = String(category || "").toLowerCase().trim();
+
+  if (value === "adult") return "badge badge-adult";
+  if (value === "malware") return "badge badge-malware";
+  if (value === "phishing") return "badge badge-phishing";
+  if (value === "social media") return "badge badge-social";
+  if (value === "ads/tracking") return "badge badge-ads";
+  return "badge badge-policy";
+}
+
 function renderBlockedTableAndSummary(recentEvents) {
   const tbody = document.getElementById("blockedRecentBody");
   const mostBlockedEl = document.getElementById("mostBlockedDomain");
@@ -222,12 +233,13 @@ function renderBlockedTableAndSummary(recentEvents) {
     const ip = escapeHtml(ipRaw);
     const category = escapeHtml(categoryRaw);
     const reason = escapeHtml(reasonRaw);
+    const badgeClass = getCategoryBadgeClass(categoryRaw);
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td title="${domain}">${domain}</td>
       <td>${ip}</td>
-      <td>${category}</td>
+      <td><span class="${badgeClass}">${category}</span></td>
       <td class="reason-cell">
         <span class="info-badge" title="${reason}">i</span>
       </td>

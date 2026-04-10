@@ -193,6 +193,49 @@ html, body {
   background: #f5eddc;
 }
 
+.badge {
+  display: inline-block;
+  min-width: 78px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.badge-adult {
+  color: #8b1e1e;
+  background: #f6dede;
+}
+
+.badge-malware {
+  color: #7a1010;
+  background: #f3d6d6;
+}
+
+.badge-phishing {
+  color: #7a3d00;
+  background: #f7e4cf;
+}
+
+.badge-social {
+  color: #2f4f6f;
+  background: #dde8f3;
+}
+
+.badge-ads {
+  color: #7a5a00;
+  background: #f5eddc;
+}
+
+.badge-policy {
+  color: #4f4f4f;
+  background: #ececec;
+}
+
 /* Blocklists table column sizing */
 .blocklists-table,
 .whitelist-table {
