@@ -37,15 +37,16 @@ html, body {
 
 .box { background: var(--bg); border: 1.5px solid var(--border); 
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.20);
+    
 }
 
 /* HEADER */
 .topbar {
     display: grid;
-    grid-template-columns: 240px 1fr 185px 230px;
+    grid-template-columns: 225px 1fr auto auto auto;
     gap: 10px;
     align-items: center;
-    padding: 6px 10px;
+    padding: 6px 12px;
     margin: 0;
     background: rgba(255,255,255,0.4);
     backdrop-filter: blur(4px);
@@ -62,9 +63,10 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 28px;
+  gap: 16px;
   min-width: 0;
   flex-wrap: wrap;
+  overflow: hidden;
 }
 
 .nav-link {
@@ -88,14 +90,14 @@ html, body {
 }
 
 .mode select {
-  font-size: 13px;
-  padding: 4px 24px 4px 8px;
+  font-size: 12px;
+  padding: 3px 18px 3px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: #f7f7f7;
   color: var(--text);
   font-family: inherit;
-  max-width: 125px;
+  max-width: 110px;
 }
 
 .mode select:disabled {
@@ -105,29 +107,62 @@ html, body {
 }
 
 .mode { 
-  font-size: 13px; 
+  font-size: 12px; 
   text-align: center;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 3px;
   white-space: nowrap;
+  margin-left: 8px;
 }
 
-.refresh { font-size: 13px; text-align: right; white-space: nowrap; }
+.refresh { font-size: 12px; text-align: right; white-space: nowrap; }
+
+.header-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  margin-left: 10px;
+  padding-right: 30px;
+}
+
+.header-status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.header-status-value {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.header-status-value.ok {
+  color: var(--ok);
+}
+
+.header-status-value.bad {
+  color: var(--bad);
+}
 
 /* MAIN GRID: use space better on large screens */
 .grid {
   
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  grid-template-rows: 150px minmax(290px, 1fr) 150px;
+  grid-template-columns: 1fr 1.3fr;
+  grid-template-rows: minmax(200px, 1.0fr) 
+                      minmax(220px, 0.8fr)
+                      auto;
   grid-template-areas:
     "overview righttop"
     "devices blocked"
     "summary notices";
-  gap: 12px;
+  gap: 20px;
   align-items: stretch;
 }
 
@@ -356,22 +391,28 @@ h2 {
 
 
 .bars { 
-  padding: 6px 15px 10px; 
+  padding: 4px 12px 8px; 
   display: grid; 
-  gap: 10px;
+  gap: 6px;
   flex: 1;
   overflow: auto;
   min-height: 0;
+  align-content: start;
  }
 
-.bar-row { display: grid; grid-template-columns: 160px 1fr 100px; align-items: center; gap: 10px; }
-.bar-label { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar { height: 16px; border: 1px solid #333; background: #eee; width: 100%;}
+.bar-row { display: grid; grid-template-columns: 155px 1fr 70px; align-items: center; gap: 8px; }
+.bar-label { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { height: 14px; border: 1px solid #333; background: #eee; width: 100%;}
 .bar-fill { height: 100%; background: var(--accent-2); width: 30%; } /* muted wireframe bar */
-.bar-count { font-size: 12px; text-align: center; color: var(--muted); padding-right: 20px; }
+.bar-count { font-size: 12px; text-align: center; color: var(--muted); padding-right: 8px; }
 
 /* Right top block */
-.right-top { display: grid; grid-template-columns: 1fr 140px; gap: 12px; }
+.right-top {
+  grid-area: righttop;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 
 /* Queries recent: flexible height */
 .queries-recent {
@@ -433,13 +474,19 @@ h2 {
 }
 
 table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid var(--border); padding: 6px; font-size: 12px; vertical-align: top;}
+th, td { border: 1px solid var(--border); padding: 4px 6px; font-size: 12px; vertical-align: top;}
 thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
 /* Queries (recent) — keep table natural, just clip Domain nicely */
 #recentQueriesTable {
   width: 100%;
   table-layout: auto; /* important */
+}
+
+#recentQueriesTable th,
+#recentQueriesTable td {
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
 /* Keep Timestamp + IP from wrapping (they look better fixed on one line) */

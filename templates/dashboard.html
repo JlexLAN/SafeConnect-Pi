@@ -22,6 +22,17 @@
         </a>
       </nav>
 
+      <div class="header-status" aria-label="System status indicators">
+        <span class="header-status-item">
+          <strong>Blocking:</strong>
+          <span class="header-status-value ok" id="blockedStatus">Enabled</span>
+        </span>
+        <span class="header-status-item">
+          <strong>DNS:</strong>
+          <span class="header-status-value ok" id="dnsStatus">OK</span>
+        </span>
+      </div>
+
       <div class="mode">
         <label for="modeSelect">Mode:</label>
         <select id="modeSelect" disabled>
@@ -43,44 +54,30 @@
         </div>
       </section>
 
-      <!-- RIGHT TOP: QUERIES (RECENT) + STATUS BOXES -->
-      <section class="right-top" aria-label="Recent queries and status">
-        <section class="box queries-recent" aria-labelledby="queriesRecentTitle">
-          <h2 id="queriesRecentTitle">Queries (recent)</h2>
-          <div class="tableWrap">
-            <table id="recentQueriesTable">
-              <thead>
-                <tr>
-                  <th>Timestamp</th>
-                  <th>Client IP</th>
-                  <th>Domain</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
+      <!-- RIGHT TOP: QUERIES (RECENT) -->
+      <section class="box queries-recent right-top" aria-labelledby="queriesRecentTitle">
+        <h2 id="queriesRecentTitle">Queries (recent)</h2>
+        <div class="tableWrap">
+          <table id="recentQueriesTable">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Client IP</th>
+                <th>Domain</th>
+                <th>Action</th>
+              </tr>
+            </thead>
 
-              <tbody id="recentQueriesBody">
-                <tr>
-                  <td class="muted">Loading…</td>
-                  <td class="muted">--</td>
-                  <td class="muted">--</td>
-                  <td class="muted">--</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="status-column" aria-label="System status">
-          <section class="box status-box" aria-labelledby="blockedStatusTitle">
-            <h2 id="blockedStatusTitle">Blocked Status</h2>
-            <div class="status-value ok" id="blockedStatus">Enabled</div>
-          </section>
-
-          <section class="box status-box" aria-labelledby="dnsStatusTitle">
-            <h2 id="dnsStatusTitle">DNS Status</h2>
-            <div class="status-value ok" id="dnsStatus">OK</div>
-          </section>
-        </section>
+            <tbody id="recentQueriesBody">
+              <tr>
+                <td class="muted">Loading…</td>
+                <td class="muted">--</td>
+                <td class="muted">--</td>
+                <td class="muted">--</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <!-- LEFT MID: ACTIVE NETWORK DEVICES (placeholder for later) -->
