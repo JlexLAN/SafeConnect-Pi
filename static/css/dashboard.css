@@ -37,6 +37,7 @@ html, body {
 
 .box { background: var(--bg); border: 1.5px solid var(--border); 
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.20);
+    padding-bottom: 6px;
     
 }
 
@@ -46,7 +47,7 @@ html, body {
     grid-template-columns: 225px 1fr auto auto auto;
     gap: 10px;
     align-items: center;
-    padding: 6px 12px;
+    padding: 12px 12px;
     margin: 0;
     background: rgba(255,255,255,0.4);
     backdrop-filter: blur(4px);
@@ -162,7 +163,7 @@ html, body {
     "overview righttop"
     "devices blocked"
     "summary notices";
-  gap: 20px;
+  gap: 14px;
   align-items: stretch;
 }
 
