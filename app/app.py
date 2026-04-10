@@ -99,7 +99,6 @@ def parse_syslog_timestamp(ts: str):
     except Exception:
         return None
 
-
 def get_active_devices(window_minutes=15):
     conn = get_db()
 
@@ -112,6 +111,9 @@ def get_active_devices(window_minutes=15):
             ORDER BY id DESC
             LIMIT 200
         )
+        WHERE client_ip IS NOT NULL
+          AND client_ip != ''
+          AND client_ip != '127.0.0.1'
         GROUP BY client_ip
         ORDER BY total_queries DESC
     """).fetchall()
@@ -120,15 +122,15 @@ def get_active_devices(window_minutes=15):
 
     for r in rows:
         ip = r["client_ip"]
-        blocked_count = r["blocked_queries"] or 0
 
         devices.append({
-            "ip": ip,
+            "client_ip": ip,
             "hostname": get_device_name(ip),
-            "status": f"Active • {blocked_count} blocked"
+            "blocked_queries": r["blocked_queries"] or 0
         })
 
     return devices
+
 
 DEVICE_ALIASES = {
     "192.168.220.134": "john-Ubuntu-HelpDesk",
@@ -174,7 +176,7 @@ def get_system_notices():
 
     return {
         "system_status": "Monitoring active",
-        "last_activity_update": latest_event["timestamp"] if latest_event else "--",
+        "last_update": latest_event["timestamp"] if latest_event else "--",
         "protection_lists": f"{enabled_count} enabled"
     }
 
