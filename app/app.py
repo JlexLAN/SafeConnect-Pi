@@ -180,6 +180,24 @@ def get_system_notices():
         "protection_lists": f"{enabled_count} enabled"
     }
 
+NOISE_PATTERNS = [
+    "connectivity-check.ubuntu.com",
+    "detectportal.firefox.com",
+    "incoming.telemetry.mozilla.org",
+    "firefox.settings.services.mozilla.com",
+    "merino.services.mozilla.com",
+    "push.services.mozilla.com",
+    "normandy.cdn.mozilla.net",
+    "ads.mozilla.org",
+]
+
+def is_noise_domain(domain: str) -> bool:
+    if not domain:
+        return False
+
+    domain = domain.lower().strip()
+
+    return any(pattern in domain for pattern in NOISE_PATTERNS)
 
 @app.route("/")
 def home():
@@ -229,12 +247,14 @@ def top_domains():
         FROM dns_events
         GROUP BY domain
         ORDER BY hits DESC
-        LIMIT 10;
+        LIMIT 50;
         """
     ).fetchall()
     
+    filtered_rows = [r for r in rows if not is_noise_domain(r["domain"])]
+    filtered_rows = filtered_rows[:10]
 
-    data = [{"domain": r["domain"], "hits": r["hits"]} for r in rows]
+    data = [{"domain": r["domain"], "hits": r["hits"]} for r in filtered_rows]
     return jsonify(data)
 
 @app.route("/recent")
@@ -245,10 +265,12 @@ def recent():
         SELECT id, timestamp, client_ip, domain, action, response_ip, block_category, block_reason
         FROM dns_events
         ORDER BY id DESC
-        LIMIT 20;
+        LIMIT 100;
         """
     ).fetchall()
     
+    filtered_rows = [r for r in rows if not is_noise_domain(r["domain"])]
+    filtered_rows = filtered_rows[:20]
 
     data = [
         {
@@ -261,7 +283,7 @@ def recent():
             "block_category": r["block_category"],
             "block_reason": r["block_reason"],
         }
-        for r in rows
+        for r in filtered_rows
     ]
     return jsonify(data)
 
