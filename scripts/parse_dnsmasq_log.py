@@ -40,14 +40,32 @@ CONFIG_RE = re.compile(CONFIG_RE_TEXT)
 
 # --- Intel / Explainability
 CATEGORY_RULES = {
-    "adult": ["adult", "porn", "xxx", "sex"],
-    "gambling": ["bet", "casino", "poker"],
-    "malware": ["phish", "malware", "exploit"],
-    "phishing": ["-", "--", "-login", "verify-identity", "suspended-notice", "secure-login-gateway", "wallet-connect", 
-                 "login-portal"],
-    "social media": ["facebook", "instagram", "messenger", "m.facebook", "twitter", "x.com", "tiktok", "reddit", "linkedin", "snapchat", "whatsapp", 
-                     "discord", "pinterest", "tumblr"],
-    "ads/tracking": ["utm_", "gclid", "fbclid", "affid", "msclkid", ".ads.", "/ads/", "ads.", "adserver", "adclick", "marketing", "adservice"]
+    "adult": [
+        "adult", "porn", "xxx", "sex",
+        "xvideos", "xnxx", "redtube", "youporn", "tube8",
+        "pornhub", "spankbang", "xhamster"
+    ],
+    "gambling": [
+        "bet", "casino", "poker", "gambling", "sportsbook"
+    ],
+    "malware": [
+        "phish", "malware", "exploit", "trojan", "ransom", "botnet"
+    ],
+    "phishing": [
+        "-login", "verify-identity", "suspended-notice",
+        "secure-login-gateway", "wallet-connect", "login-portal",
+        "account-recovery", "password-reset"
+    ],
+    "social media": [
+        "facebook", "instagram", "messenger", "m.facebook",
+        "twitter", "tiktok", "reddit", "linkedin", "snapchat",
+        "whatsapp", "discord", "pinterest", "tumblr"
+    ],
+    "ads/tracking": [
+        "utm_", "gclid", "fbclid", "affid", "msclkid",
+        ".ads.", "/ads/", "ads.", "adserver", "adclick",
+        "marketing", "adservice", "tracker", "telemetry", "analytics"
+    ]
 }
 
 DEFAULT_BLOCK_CATEGORY = "policy"

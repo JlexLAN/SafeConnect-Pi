@@ -189,6 +189,19 @@ NOISE_PATTERNS = [
     "push.services.mozilla.com",
     "normandy.cdn.mozilla.net",
     "ads.mozilla.org",
+    "snapcraft.io",
+    "ntp.ubuntu.com",
+    "changelogs.ubuntu.com",
+    "fwupd.org",
+    "motd.ubuntu.com",
+    "cdn77.org",
+    "zenfoliosite.com",
+    "pxf.io",
+    "oisd.nl",
+    "fastly.net",
+    "fastly-edge.com",
+    "mozilla.map.fastly.net",
+    "mozilla-ohttp.fastly-edge.com",
 ]
 
 def is_noise_domain(domain: str) -> bool:
