@@ -202,6 +202,7 @@ NOISE_PATTERNS = [
     "fastly-edge.com",
     "mozilla.map.fastly.net",
     "mozilla-ohttp.fastly-edge.com",
+    "content-signature-2.cdn.mozilla.net"
 ]
 
 def is_noise_domain(domain: str) -> bool:
