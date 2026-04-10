@@ -59,3 +59,7 @@ blocklists/*.conf
 blocklists/*.txt
 blocklists/generated/safeconnect_blocklist.conf
 
+#Database files 
+data/*.db
+data/*.db-wal
+data/*.db-shm

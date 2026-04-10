@@ -236,6 +236,29 @@ html, body {
   background: #ececec;
 }
 
+/* Blocked (recent) table alignment */
+#blockedRecentBody td {
+  vertical-align: middle;
+}
+
+#blockedRecentBody td:nth-child(1),
+#blockedRecentBody td:nth-child(2) {
+  text-align: left;
+  padding-left: 14px;
+}
+
+#blockedRecentBody td:nth-child(3) {
+  text-align: center;
+}
+
+#blockedRecentBody td:nth-child(4) {
+  text-align: center;
+}
+
+#blockedRecentBody .badge {
+  margin: 0 auto;
+}
+
 /* Blocklists table column sizing */
 .blocklists-table,
 .whitelist-table {
