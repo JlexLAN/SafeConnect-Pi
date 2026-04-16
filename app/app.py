@@ -20,7 +20,7 @@ from blocklist_manager import (
 import sqlite3
 import json
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import socket
 
 
@@ -31,9 +31,20 @@ app = Flask(
     template_folder="../templates",
     static_folder="../static"
 )
-app.secret_key = "safeconnect-dev-key"
+app.secret_key = os.environ.get("SAFECONNECT_SECRET_KEY", "safeconnect-dev-key")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 AUTH_PATH = Path("data/auth.json")
+SESSION_TIMEOUT = timedelta(minutes=15)
+
+SESSION_ACTIVITY_EXEMPT_ENDPOINTS = {
+    "stats",
+    "recent",
+    "top_domains",
+    "devices",
+    "notices",
+}
 
 def get_db():
     if "db" not in g:
@@ -54,6 +65,33 @@ def close_db(exception):
     if db is not None:
         db.close()
 
+@app.context_processor
+def inject_user():
+    return {
+        "logged_in_user": session.get("username")
+    }
+
+@app.before_request
+def check_session_timeout():
+    if not session.get("logged_in"):
+        return
+
+    now = datetime.now(timezone.utc)
+    last_activity = session.get("last_activity")
+
+    if last_activity:
+        last_activity = datetime.fromisoformat(last_activity)
+
+        if now - last_activity > SESSION_TIMEOUT:
+            session.clear()
+
+            if request.endpoint in SESSION_ACTIVITY_EXEMPT_ENDPOINTS:
+                return jsonify({"error": "session_expired"}), 401
+
+            return redirect(url_for("login"))
+
+    if request.endpoint not in SESSION_ACTIVITY_EXEMPT_ENDPOINTS:
+        session["last_activity"] = now.isoformat()
 
 
 def ensure_dev_data():
@@ -260,6 +298,7 @@ def login():
             if username == stored_username and check_password_hash(stored_password_hash, password):
                 session["logged_in"] = True
                 session["username"] = username
+                session["last_activity"] = datetime.now(timezone.utc).isoformat()
                 return redirect(url_for("dashboard"))
             else:
                 error = "Invalid username or password."

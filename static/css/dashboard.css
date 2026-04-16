@@ -44,7 +44,7 @@ html, body {
 /* HEADER */
 .topbar {
     display: grid;
-    grid-template-columns: 225px 1fr auto auto auto;
+    grid-template-columns: auto 1fr auto auto auto auto;
     gap: 10px;
     align-items: center;
     padding: 12px 12px;
@@ -54,7 +54,7 @@ html, body {
     width: 100%;
 }
 
-.brand { font-size: 26px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; }
+.brand { font-size: 26px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; margin-right: 80px; }
 .brand-accent {
   color: var(--accent);
   
@@ -76,6 +76,7 @@ html, body {
   color: var(--text);
   text-decoration: none;
   white-space: nowrap;
+  padding-right: 20px;
 }
 
 .nav-link:hover {
@@ -115,7 +116,7 @@ html, body {
   justify-content: center;
   gap: 3px;
   white-space: nowrap;
-  margin-left: 8px;
+  margin-left: 12px;
 }
 
 .refresh { font-size: 12px; text-align: right; white-space: nowrap; }
@@ -851,3 +852,110 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   .page { height: auto; }
 }
 
+
+/* Login page */
+
+.login-header-centered {
+  text-align: center;
+}
+
+.login-brand-large {
+  font-size: 2.9rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.login-subtitle {
+  font-style: italic;
+  color: var(--muted);
+  margin-bottom: 40px;
+  max-width: 400px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.login-card {
+  max-width: 340px;
+  margin: 60px auto;
+  padding: 6px;
+}
+
+.login-header {
+  margin-bottom: 10px;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-row label {
+  font-weight: 600;
+}
+
+.form-row input {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+
+.form-row input:focus {
+  outline: none;
+  border-color: #888;
+}
+
+.login-error {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid #d9a3a3;
+  border-radius: 8px;
+  background: #fff2f2;
+  color: #8a1f1f;
+}
+
+.btn-primary {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f5f5f5;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background: #ebebeb;
+}
+
+/* Header logout control */
+
+.header-auth {
+  justify-self: end;
+}
+
+.logout-link {
+  display: inline-block;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--text);
+  background: #f5f5f5;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.logout-link:hover {
+  background: #ebebeb;
+}

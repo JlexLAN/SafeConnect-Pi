@@ -15,7 +15,7 @@
 
       <nav class="title-nav" aria-label="Primary navigation">
         <a href="{{ url_for('dashboard') }}" class="nav-link nav-link-active">
-          Local DNS Protection Dashboard
+          Dashboard
         </a>
         <a href="{{ url_for('blocklists_page') }}" class="nav-link">
           Manage Blocklists
@@ -40,7 +40,11 @@
         </select>
       </div>
 
-      <div class="refresh">Last refresh: <span id="lastRefresh">--</span></div>
+      <div class="refresh">Refresh: <span id="lastRefresh">--</span></div>
+
+      <div class="header-auth">
+        <a href="{{ url_for('logout') }}" class="logout-link">Log out</a>
+      </div>
     </header>
 
     <main class="grid">

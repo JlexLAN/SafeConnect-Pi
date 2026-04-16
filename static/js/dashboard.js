@@ -1,6 +1,6 @@
 
 "use strict";
-// SafeConnect-Pi Phase 10
+// SafeConnect-Pi 
 
 function setLastRefresh() {
   const el = document.getElementById("lastRefresh");
@@ -16,6 +16,17 @@ function setLastRefresh() {
     minute: "2-digit",
     second: "2-digit"
   });
+}
+
+async function fetchWithAuth(url) {
+  const res = await fetch(url);
+
+  if (res.status === 401) {
+    window.location.href = "/login";
+    throw new Error("Session expired");
+  }
+
+  return res;
 }
 
 function escapeHtml(s) {
@@ -47,7 +58,7 @@ async function loadDevices() {
   if (!tbody) return;
 
   try {
-    const res = await fetch("/devices");
+    const res = await fetchWithAuth("/devices");
     const data = await res.json();
     const devices = Array.isArray(data.devices) ? data.devices : [];
 
@@ -82,7 +93,7 @@ async function loadNotices() {
   if (!list) return;
 
   try {
-    const res = await fetch("/notices");
+    const res = await fetchWithAuth("/notices");
     const data = await res.json();
 
     const systemStatus = data.system_status || "--";
@@ -104,7 +115,7 @@ async function loadNotices() {
 
 async function loadStats() {
   try {
-    const res = await fetch("/stats");
+    const res = await fetchWithAuth("/stats");
     if (!res.ok) throw new Error(`/stats HTTP ${res.status}`);
     const data = await res.json();
 
@@ -130,7 +141,7 @@ async function loadStats() {
 
 async function loadTopDomains() {
   try {
-    const res = await fetch("/top-domains");
+    const res = await fetchWithAuth("/top-domains");
     if (!res.ok) throw new Error(`/top-domains HTTP ${res.status}`);
     const data = await res.json();
 
@@ -266,7 +277,7 @@ function renderBlockedTableAndSummary(recentEvents) {
 
 async function loadRecent() {
   try {
-    const res = await fetch("/recent");
+    const res = await fetchWithAuth("/recent");
     if (!res.ok) throw new Error(`/recent HTTP ${res.status}`);
     const data = await res.json();
 

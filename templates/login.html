@@ -8,28 +8,35 @@
 </head>
 <body>
   <main class="page-shell">
-    <section class="card" style="max-width: 420px; margin: 80px auto; padding: 24px;">
-      <h1>SafeConnect-Pi</h1>
-      <p class="muted">Local Administrator Login</p>
+    <section class="card login-card">
+        <div class="login-header login-header-centered">
+            <div class="brand login-brand-large">SafeConnect-<span class="brand-accent">Pi</span></div>
+
+            <p class="login-subtitle">
+                Welcome to SafeConnect-Pi, your local DNS filtering and monitoring system
+            </p>
+
+            <p class="muted">Local Administrator Login</p>
+        </div>
 
       {% if error %}
-        <div class="status-bad" style="margin: 16px 0; padding: 10px 12px;">
+        <div class="login-error">
           {{ error }}
         </div>
       {% endif %}
 
-      <form method="POST" action="{{ url_for('login') }}">
-        <div style="margin-bottom: 16px;">
-          <label for="username">Username</label><br>
-          <input type="text" id="username" name="username" required style="width: 100%; padding: 10px; margin-top: 6px;">
+      <form method="POST" action="{{ url_for('login') }}" class="login-form">
+        <div class="form-row">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required>
         </div>
 
-        <div style="margin-bottom: 16px;">
-          <label for="password">Password</label><br>
-          <input type="password" id="password" name="password" required style="width: 100%; padding: 10px; margin-top: 6px;">
+        <div class="form-row">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required>
         </div>
 
-        <button type="submit">Log in</button>
+        <button type="submit" class="btn-primary">Log in</button>
       </form>
     </section>
   </main>
