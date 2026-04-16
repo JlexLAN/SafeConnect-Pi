@@ -52,6 +52,7 @@ temp/
 test-output/
 dashboard_local.html
 blocklists_local.html
+templates/login_local.html
 data/deployment_status.json
 
 #Blocklists
@@ -63,3 +64,4 @@ blocklists/generated/safeconnect_blocklist.conf
 data/*.db
 data/*.db-wal
 data/*.db-shm
+data/auth.json

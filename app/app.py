@@ -1,5 +1,8 @@
 from flask import Flask, jsonify, render_template, g
-from flask import request, redirect, url_for, flash
+from flask import request, redirect, url_for, flash, session
+from pathlib import Path
+from functools import wraps
+from werkzeug.security import check_password_hash
 from blocklist_manager import (
     load_blocklist_sources, 
     load_whitelist_entries,
@@ -15,9 +18,11 @@ from blocklist_manager import (
     read_deployment_status   
 )
 import sqlite3
+import json
 import os
 from datetime import datetime, timedelta
 import socket
+
 
 DB_PATH = os.environ.get("SAFECONNECT_DB", "data/dns_logs.db")
 
@@ -27,6 +32,8 @@ app = Flask(
     static_folder="../static"
 )
 app.secret_key = "safeconnect-dev-key"
+
+AUTH_PATH = Path("data/auth.json")
 
 def get_db():
     if "db" not in g:
@@ -213,11 +220,64 @@ def is_noise_domain(domain: str) -> bool:
 
     return any(pattern in domain for pattern in NOISE_PATTERNS)
 
+def load_auth_config():
+    if not AUTH_PATH.exists():
+        return None
+
+    try:
+        with AUTH_PATH.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return None
+    
+def login_required(view_func):
+    @wraps(view_func)
+    def wrapped_view(*args, **kwargs):
+        if not session.get("logged_in"):
+            return redirect(url_for("login"))
+        return view_func(*args, **kwargs)
+    return wrapped_view
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("logged_in"):
+        return redirect(url_for("dashboard"))
+
+    error = None
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        auth_config = load_auth_config()
+
+        if not auth_config:
+            error = "Authentication configuration is missing."
+        else:
+            stored_username = auth_config.get("username", "")
+            stored_password_hash = auth_config.get("password_hash", "")
+
+            if username == stored_username and check_password_hash(stored_password_hash, password):
+                session["logged_in"] = True
+                session["username"] = username
+                return redirect(url_for("dashboard"))
+            else:
+                error = "Invalid username or password."
+
+    return render_template("login.html", error=error)
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
 @app.route("/")
+@login_required
 def home():
-    return "SafeConnect-Pi Dashboard Backend Running\n"
+    return redirect(url_for("dashboard"))
 
 @app.route("/stats")
+@login_required
 def stats():
     conn = get_db()
 
@@ -253,6 +313,7 @@ def stats():
     })
 
 @app.route("/top-domains")
+@login_required
 def top_domains():
     conn = get_db()
     rows = conn.execute(
@@ -272,6 +333,7 @@ def top_domains():
     return jsonify(data)
 
 @app.route("/recent")
+@login_required
 def recent():
     conn = get_db()
     rows = conn.execute(
@@ -302,20 +364,24 @@ def recent():
     return jsonify(data)
 
 @app.route("/devices")
+@login_required
 def devices():
     return jsonify({
         "devices": get_active_devices(window_minutes=15)
     })
 
 @app.route("/notices")
+@login_required
 def notices():
     return jsonify(get_system_notices())
 
 @app.route("/dashboard")
+@login_required
 def dashboard():
     return render_template("dashboard.html")
 
 @app.route("/blocklists")
+@login_required
 def blocklists_page():
     blocklists = load_blocklist_sources()
     whitelist = load_whitelist_entries()
@@ -323,6 +389,7 @@ def blocklists_page():
     return render_template("blocklists.html", blocklists=blocklists, whitelist=whitelist, deployment_status=deployment_status)
 
 @app.route("/blocklist/toggle", methods=["POST"])
+@login_required
 def blocklist_toggle():
     source = request.form.get("source", "").strip()
 
@@ -332,6 +399,7 @@ def blocklist_toggle():
     return redirect(url_for("blocklists_page"))
 
 @app.route("/blocklist/add", methods=["POST"])
+@login_required
 def blocklist_add():
     source = request.form.get("source", "").strip()
 
@@ -341,6 +409,7 @@ def blocklist_add():
     return redirect(url_for("blocklists_page"))
 
 @app.route("/blocklist/remove", methods=["POST"])
+@login_required
 def blocklist_remove():
     source = request.form.get("source", "").strip()
 
@@ -350,6 +419,7 @@ def blocklist_remove():
     return redirect(url_for("blocklists_page"))
 
 @app.route("/blocklists/apply", methods=["POST"])
+@login_required
 def blocklists_apply():
     result = apply_blocklist_configuration()
 
@@ -409,6 +479,7 @@ def blocklists_apply():
 
 
 @app.route("/whitelist/toggle", methods=["POST"])
+@login_required
 def whitelist_toggle():
     entry_id = request.form.get("entry_id", "").strip()
 
@@ -418,6 +489,7 @@ def whitelist_toggle():
     return redirect(url_for("blocklists_page"))
 
 @app.route("/whitelist/add", methods=["POST"])
+@login_required
 def whitelist_add():
     domain = request.form.get("domain", "").strip()
 
@@ -427,6 +499,7 @@ def whitelist_add():
     return redirect(url_for("blocklists_page"))
 
 @app.route("/whitelist/remove", methods=["POST"])
+@login_required
 def whitelist_remove():
     entry_id = request.form.get("entry_id", "").strip()
 
