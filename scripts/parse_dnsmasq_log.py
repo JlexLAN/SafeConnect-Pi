@@ -203,7 +203,7 @@ def main():
     answers_seen = 0
 
     with LOG_PATH.open("r", encoding="utf-8", errors="replace") as f:
-        for raw_line in f:
+        for line_number, raw_line in enumerate(f, start=1):
             line = raw_line.strip()
             if not line:
                 continue
@@ -251,7 +251,8 @@ def main():
 
                 # Build a stable key so re-processing the same log lines doesn't create duplicates.
                 
-                event_key = hashlib.sha256(line.encode("utf-8")).hexdigest()
+                event_key_raw = f"{line_number}|{line}"
+                event_key = hashlib.sha256(event_key_raw.encode("utf-8")).hexdigest()
 
                 # Phase 9: enrich blocked events with category + reason
                 block_category = None
