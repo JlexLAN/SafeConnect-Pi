@@ -4,7 +4,7 @@ import uuid
 import re
 import requests
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -16,6 +16,12 @@ GENERATED_FILE = GENERATED_DIR / "safeconnect_blocklist.conf"
 GENERATED_BLOCKLIST_PATH = Path("blocklists/generated/safeconnect_blocklist.conf")
 LIVE_DNSMASQ_BLOCKLIST_PATH = Path("/etc/dnsmasq.d/safeconnect_blocklist.conf")
 DEPLOYMENT_STATUS_PATH = BASE_DIR / "data" / "deployment_status.json"
+ACTIVE_BLOCKED_DOMAINS_PATH = BASE_DIR / "data" / "active_blocked_domains.json"
+SYSTEM_MODE_PATH = BASE_DIR / "data" / "system_mode.json"
+DEFAULT_SYSTEM_MODE = "filtering"
+VALID_SYSTEM_MODES = {"filtering", "monitoring"}
+
+
 
 def is_valid_domain(domain: str) -> bool:
     """Basic validation for a domain-style hostname."""
@@ -48,6 +54,52 @@ def is_reachable_blocklist_url(source: str, timeout: int = 8) -> bool:
     except Exception:
         return False
     
+
+def load_system_mode() -> str:
+    """Load the current operating mode from local JSON config."""
+    if not SYSTEM_MODE_PATH.exists():
+        return DEFAULT_SYSTEM_MODE
+
+    try:
+        with SYSTEM_MODE_PATH.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        mode = str(data.get("mode", DEFAULT_SYSTEM_MODE)).strip().lower()
+        if mode in VALID_SYSTEM_MODES:
+            return mode
+
+    except (OSError, json.JSONDecodeError):
+        pass
+
+    return DEFAULT_SYSTEM_MODE
+
+
+def generate_monitoring_dnsmasq_config() -> str:
+    """Generate a no-op dnsmasq config for monitoring mode."""
+    lines = [
+        "# SafeConnect-Pi generated blocklist",
+        f"# Generated: {datetime.now().strftime('%d-%m-%Y %H:%M:%S')}",
+        "# Mode: monitoring",
+        "# Live DNS blocking disabled in monitoring mode.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def save_active_blocked_domains(domains):
+    """Save the final effective blocked domain set for later monitoring comparisons."""
+    ACTIVE_BLOCKED_DOMAINS_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    sorted_domains = sorted(set(domains))
+
+    payload = {
+        "updated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "domain_count": len(sorted_domains),
+        "domains": sorted_domains,
+    }
+
+    with ACTIVE_BLOCKED_DOMAINS_PATH.open("w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
 
 def add_blocklist_entry(source: str) -> bool:
     """Add a new blocklist source if it does not already exist and is reachable."""
@@ -341,11 +393,19 @@ def generate_dnsmasq_config(domains: set[str]) -> str:
     return "\n".join(lines)
 
 def write_generated_blocklist(domains: set[str]) -> Path:
-    """Write the generated dnsmasq config file."""
+    """Write the generated dnsmasq config file based on the active system mode."""
     ensure_generated_dir()
-    content = generate_dnsmasq_config(domains)
+
+    mode = load_system_mode()
+
+    if mode == "monitoring":
+        content = generate_monitoring_dnsmasq_config()
+    else:
+        content = generate_dnsmasq_config(domains)
+
     GENERATED_FILE.write_text(content, encoding="utf-8")
     return GENERATED_FILE
+
 
 def apply_blocklist_configuration() -> dict:
     """
@@ -354,6 +414,11 @@ def apply_blocklist_configuration() -> dict:
     """
     try:
         domains, notices = build_effective_blocked_domains()
+
+        mode = load_system_mode()
+
+        save_active_blocked_domains(domains)
+
         output_file = write_generated_blocklist(domains)
 
         failed_sources = [n for n in notices if n.startswith("Failed to download:")]
@@ -369,6 +434,7 @@ def apply_blocklist_configuration() -> dict:
             "failed_count": len(failed_sources),
             "whitelist_count": len(whitelist_notices),
             "failed_sources": failed_sources,
+            "mode": mode,
         }
     except Exception as exc:
         return {
