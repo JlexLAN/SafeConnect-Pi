@@ -8,8 +8,9 @@ from pathlib import Path
 from collections import defaultdict, deque
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
 LOG_PATH = Path("/var/log/dnsmasq.log")
-DB_PATH = Path(os.environ.get("SAFECONNECT_DB", str(BASE_DIR / "data" / "dns_logs.db")))
+DB_PATH = BASE_DIR / "data" / "dns_logs.db"
 
 ACTIVE_BLOCKED_DOMAINS_PATH = BASE_DIR / "data" / "active_blocked_domains.json"
 SYSTEM_MODE_PATH = BASE_DIR / "data" / "system_mode.json"
@@ -97,6 +98,24 @@ CATEGORY_EXPLANATIONS = {
     "ads/tracking": "This domain is associated with advertising or tracking and is blocked as part of the SafeConnect Extended Protection list."
 }
 
+def load_parser_state() -> int:
+    """Return the last processed log line number."""
+    if not PARSER_STATE_PATH.exists():
+        return 0
+
+    try:
+        with PARSER_STATE_PATH.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        return int(data.get("last_line", 0))
+    except (OSError, json.JSONDecodeError, ValueError, TypeError):
+        return 0
+    
+def save_parser_state(last_line: int) -> None:
+    """Persist the last processed log line number."""
+    PARSER_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    with PARSER_STATE_PATH.open("w", encoding="utf-8") as f:
+        json.dump({"last_line": last_line}, f, indent=2)
 
 def load_system_mode():
     if not SYSTEM_MODE_PATH.exists():
@@ -183,6 +202,9 @@ def main():
     print("[*]Reading:", LOG_PATH)
     print("[*]Writing to DB:", DB_PATH)
 
+    last_processed_line = load_parser_state()
+    current_line_number = 0
+
     try:
         conn = sqlite3.connect(DB_PATH)
     except sqlite3.Error as e:
@@ -205,6 +227,11 @@ def main():
 
     with LOG_PATH.open("r", encoding="utf-8", errors="replace") as f:
         for line_number, raw_line in enumerate(f, start=1):
+            current_line_number = line_number
+
+            if line_number <= last_processed_line:
+                continue
+
             line = raw_line.strip()
             if not line:
                 continue
@@ -286,6 +313,8 @@ def main():
 
     conn.commit()
     conn.close()
+
+    save_parser_state(current_line_number)
 
     print("[+] Done")
     print("Queries seen:", queries_seen)
