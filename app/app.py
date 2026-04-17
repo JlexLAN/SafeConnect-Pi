@@ -37,6 +37,9 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 AUTH_PATH = Path("data/auth.json")
 SESSION_TIMEOUT = timedelta(minutes=15)
+SYSTEM_MODE_PATH = Path("data/system_mode.json")
+DEFAULT_SYSTEM_MODE = "filtering"
+VALID_SYSTEM_MODES = {"filtering", "monitoring"}
 
 SESSION_ACTIVITY_EXEMPT_ENDPOINTS = {
     "stats",
@@ -132,6 +135,48 @@ def ensure_dev_data():
         ])
 
     conn.commit()
+
+def ensure_system_mode_file():
+    """Ensure the system mode file exists with a safe default."""
+    SYSTEM_MODE_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    if not SYSTEM_MODE_PATH.exists():
+        with SYSTEM_MODE_PATH.open("w", encoding="utf-8") as f:
+            json.dump({"mode": DEFAULT_SYSTEM_MODE}, f, indent=2)
+
+
+def load_system_mode():
+    """Load the current system mode from local JSON config."""
+    ensure_system_mode_file()
+
+    try:
+        with SYSTEM_MODE_PATH.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        mode = str(data.get("mode", DEFAULT_SYSTEM_MODE)).strip().lower()
+        if mode not in VALID_SYSTEM_MODES:
+            return DEFAULT_SYSTEM_MODE
+
+        return mode
+
+    except (OSError, json.JSONDecodeError):
+        return DEFAULT_SYSTEM_MODE
+    
+def save_system_mode(mode):
+    """Persist the system mode safely to JSON."""
+    ensure_system_mode_file()
+
+    if mode not in VALID_SYSTEM_MODES:
+        return False
+
+    try:
+        with SYSTEM_MODE_PATH.open("w", encoding="utf-8") as f:
+            json.dump({"mode": mode}, f, indent=2)
+        return True
+
+    except OSError:
+        return False
+
     
 def parse_syslog_timestamp(ts: str):
     """
@@ -305,6 +350,10 @@ def login():
 
     return render_template("login.html", error=error)
 
+
+
+# Main Dashboard @routes and functions \/
+
 @app.route("/logout")
 def logout():
     session.clear()
@@ -350,6 +399,24 @@ def stats():
         "blocked": blocked,
         "most_blocked_domain": most_blocked
     })
+
+
+@app.route("/system-mode", methods=["POST"])
+@login_required
+def update_system_mode():
+    data = request.get_json(silent=True) or {}
+    mode = str(data.get("mode", "")).strip().lower()
+
+    if mode not in VALID_SYSTEM_MODES:
+        return jsonify({"error": "Invalid mode"}), 400
+
+    success = save_system_mode(mode)
+
+    if not success:
+        return jsonify({"error": "Failed to save mode"}), 500
+
+    return jsonify({"mode": mode})
+
 
 @app.route("/top-domains")
 @login_required
@@ -418,6 +485,13 @@ def notices():
 @login_required
 def dashboard():
     return render_template("dashboard.html")
+
+@app.route("/system-mode", methods=["GET"])
+@login_required
+def get_system_mode():
+    return jsonify({"mode": load_system_mode()})
+
+# Blocklists and Whitelist routes \/
 
 @app.route("/blocklists")
 @login_required

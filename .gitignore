@@ -65,3 +65,4 @@ data/*.db
 data/*.db-wal
 data/*.db-shm
 data/auth.json
+data/system_mode.json
