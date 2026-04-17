@@ -250,8 +250,8 @@ def main():
                     action = "would_block"
 
                 # Build a stable key so re-processing the same log lines doesn't create duplicates.
-                raw_key = f"{q_ts}|{client}|{qtype}|{domain}|{response}"
-                event_key = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+                
+                event_key = hashlib.sha256(line.encode("utf-8")).hexdigest()
 
                 # Phase 9: enrich blocked events with category + reason
                 block_category = None
