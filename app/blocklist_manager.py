@@ -15,11 +15,13 @@ GENERATED_DIR = BLOCKLIST_DIR / "generated"
 GENERATED_FILE = GENERATED_DIR / "safeconnect_blocklist.conf"
 GENERATED_BLOCKLIST_PATH = BASE_DIR / "blocklists" / "generated" / "safeconnect_blocklist.conf"
 LIVE_DNSMASQ_BLOCKLIST_PATH = Path("/etc/dnsmasq.d/safeconnect_blocklist.conf")
+FILTERING_CONFIG_PATH = GENERATED_DIR / "safeconnect_blocklist_filtering.conf"
 DEPLOYMENT_STATUS_PATH = BASE_DIR / "data" / "deployment_status.json"
 ACTIVE_BLOCKED_DOMAINS_PATH = BASE_DIR / "data" / "active_blocked_domains.json"
 SYSTEM_MODE_PATH = BASE_DIR / "data" / "system_mode.json"
 DEFAULT_SYSTEM_MODE = "filtering"
 VALID_SYSTEM_MODES = {"filtering", "monitoring"}
+
 
 
 
@@ -72,6 +74,13 @@ def load_system_mode() -> str:
         pass
 
     return DEFAULT_SYSTEM_MODE
+
+def write_filtering_blocklist(domains: set[str]) -> Path:
+    """Write the prepared filtering dnsmasq config file."""
+    ensure_generated_dir()
+    content = generate_dnsmasq_config(domains)
+    FILTERING_CONFIG_PATH.write_text(content, encoding="utf-8")
+    return FILTERING_CONFIG_PATH
 
 
 def generate_monitoring_dnsmasq_config() -> str:
@@ -392,20 +401,6 @@ def generate_dnsmasq_config(domains: set[str]) -> str:
     lines.append("")
     return "\n".join(lines)
 
-def write_generated_blocklist(domains: set[str]) -> Path:
-    """Write the generated dnsmasq config file based on the active system mode."""
-    ensure_generated_dir()
-
-    mode = load_system_mode()
-
-    if mode == "monitoring":
-        content = generate_monitoring_dnsmasq_config()
-    else:
-        content = generate_dnsmasq_config(domains)
-
-    GENERATED_FILE.write_text(content, encoding="utf-8")
-    return GENERATED_FILE
-
 
 def apply_blocklist_configuration() -> dict:
     """
@@ -419,7 +414,7 @@ def apply_blocklist_configuration() -> dict:
 
         save_active_blocked_domains(domains)
 
-        output_file = write_generated_blocklist(domains)
+        output_file = write_filtering_blocklist(domains)
 
         failed_sources = [n for n in notices if n.startswith("Failed to download:")]
         loaded_sources = [n for n in notices if n.startswith("Loaded ")]
@@ -545,3 +540,29 @@ def read_deployment_status():
             "domain_count": 0,
             "message": "Deployment status file could not be read."
         }
+    
+def deploy_current_mode_configuration():
+    """
+    Deploy the correct dnsmasq blocklist according to the current system mode.
+    Filtering mode deploys the prepared filtering config.
+    Monitoring mode deploys a no-op config.
+    """
+    ensure_generated_dir()
+    mode = load_system_mode()
+
+    if mode == "monitoring":
+        content = generate_monitoring_dnsmasq_config()
+        GENERATED_FILE.write_text(content, encoding="utf-8")
+    else:
+        if not FILTERING_CONFIG_PATH.exists():
+            return {
+                "success": False,
+                "message": "Prepared filtering configuration was not found. Apply configuration first."
+            }
+
+        GENERATED_FILE.write_text(
+            FILTERING_CONFIG_PATH.read_text(encoding="utf-8"),
+            encoding="utf-8"
+        )
+
+    return deploy_blocklist_to_dnsmasq()

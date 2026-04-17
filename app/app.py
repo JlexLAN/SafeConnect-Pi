@@ -13,9 +13,9 @@ from blocklist_manager import (
     add_whitelist_entry,
     add_blocklist_entry,
     apply_blocklist_configuration,
-    deploy_blocklist_to_dnsmasq,
     write_deployment_status,
-    read_deployment_status   
+    read_deployment_status,
+    deploy_current_mode_configuration, 
 )
 import sqlite3
 import json
@@ -414,19 +414,11 @@ def update_system_mode():
 
     if not save_system_mode(mode):
         return jsonify({"error": "Failed to save mode"}), 500
-
-    config_result = apply_blocklist_configuration()
-    if not config_result.get("success"):
-        return jsonify({
-            "error": "Mode saved but configuration generation failed",
-            "mode": mode,
-            "details": config_result.get("error", "Unknown error")
-        }), 500
-
-    deploy_result = deploy_blocklist_to_dnsmasq()
+    
+    deploy_result = deploy_current_mode_configuration()
     if not deploy_result.get("success"):
         return jsonify({
-            "error": "Mode saved but dnsmasq deployment failed",
+            "error": "Mode saved but deployment failed",
             "mode": mode,
             "details": deploy_result.get("message", "Unknown error")
         }), 500
@@ -568,8 +560,8 @@ def blocklists_apply():
         )
         return redirect(url_for("blocklists_page"))
 
-    # Generation succeeded → now deploy to dnsmasq
-    deployment_result = deploy_blocklist_to_dnsmasq()
+    # Generation succeeded → deploy according to the current mode
+    deployment_result = deploy_current_mode_configuration()
 
     # Deployment failed
     if not deployment_result.get("success"):
