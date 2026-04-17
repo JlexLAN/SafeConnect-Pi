@@ -381,7 +381,7 @@ async function loadRecent() {
     }
 
     // Show most recent first (already sorted by backend)
-    data.slice(0, 10).forEach(ev => {
+    data.slice(0, 15).forEach(ev => {
       const tr = document.createElement("tr");
 
       const timestamp = escapeHtml(ev.timestamp ?? "--");

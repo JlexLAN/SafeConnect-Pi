@@ -13,7 +13,7 @@ DB_PATH = Path(os.environ.get("SAFECONNECT_DB", str(BASE_DIR / "data" / "dns_log
 
 ACTIVE_BLOCKED_DOMAINS_PATH = BASE_DIR / "data" / "active_blocked_domains.json"
 SYSTEM_MODE_PATH = BASE_DIR / "data" / "system_mode.json"
-
+PARSER_STATE_PATH = BASE_DIR / "data" / "parser_state.json"
 DEFAULT_SYSTEM_MODE = "filtering"
 
 
