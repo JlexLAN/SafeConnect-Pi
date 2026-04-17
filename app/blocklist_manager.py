@@ -545,37 +545,36 @@ def read_deployment_status():
 def deploy_current_mode_configuration():
     """
     Deploy the correct dnsmasq blocklist according to the current system mode.
-    Filtering mode deploys the prepared filtering config.
-    Monitoring mode deploys a no-op config.
+    Filtering mode uses pre-built filtering config.
+    Monitoring mode uses no-op config.
     """
     ensure_generated_dir()
+
     mode = load_system_mode()
 
-    start_total = time.time()
-
     if mode == "monitoring":
-        start_write = time.time()
+        # Fast: write empty/no-op config
         content = generate_monitoring_dnsmasq_config()
         GENERATED_FILE.write_text(content, encoding="utf-8")
-        print(f"[TIMING] Monitoring config write: {time.time() - start_write:.3f}s", flush=True)
-    else:
+
+    elif mode == "filtering":
+        # Fast: reuse pre-built config
         if not FILTERING_CONFIG_PATH.exists():
             return {
                 "success": False,
-                "message": "Prepared filtering configuration was not found. Apply configuration first."
+                "message": "Filtering config not prepared. Please apply configuration first."
             }
-        
-        start_copy = time.time()
+
         GENERATED_FILE.write_text(
             FILTERING_CONFIG_PATH.read_text(encoding="utf-8"),
             encoding="utf-8"
         )
-        print(f"[TIMING] Filtering config copy: {time.time() - start_copy:.3f}s", flush=True)
-    
 
-    start_deploy = time.time()
-    result = deploy_blocklist_to_dnsmasq()
-    print(f"[TIMING] dnsmasq deploy/restart: {time.time() - start_deploy:.3f}s", flush=True)
-    print(f"[TIMING] Total mode deployment ({mode}): {time.time() - start_total:.3f}s", flush=True)
+    else:
+        return {
+            "success": False,
+            "message": f"Unknown mode: {mode}"
+        }
 
-    return result
+    # Only restart dnsmasq — nothing else
+    return deploy_blocklist_to_dnsmasq()
