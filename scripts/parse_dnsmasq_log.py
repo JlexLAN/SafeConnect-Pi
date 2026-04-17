@@ -242,11 +242,15 @@ def main():
                 else:
                     action = "allowed"
                 
-                if CURRENT_MODE == "monitoring" and domain in BLOCKED_DOMAIN_SET:
+                if ( 
+                    CURRENT_MODE == "monitoring"
+                    and action == "allowed"
+                    and domain in BLOCKED_DOMAIN_SET
+                ):
                     action = "would_block"
 
                 # Build a stable key so re-processing the same log lines doesn't create duplicates.
-                raw_key = f"{q_ts}|{client}|{qtype}|{domain}|{action}|{response}"
+                raw_key = f"{q_ts}|{client}|{qtype}|{domain}|{response}"
                 event_key = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
 
                 # Phase 9: enrich blocked events with category + reason
