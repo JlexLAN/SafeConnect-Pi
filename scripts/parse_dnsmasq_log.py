@@ -3,10 +3,19 @@ import hashlib
 import re
 import sqlite3
 import os
+import json
 from pathlib import Path
 
+BASE_DIR = Path(__file__).resolve().parent.parent
 LOG_PATH = Path("/var/log/dnsmasq.log")
-DB_PATH = Path(os.environ.get("SAFECONNECT_DB", "data/dns_logs.db"))
+DB_PATH = Path(os.environ.get("SAFECONNECT_DB", str(BASE_DIR / "data" / "dns_logs.db")))
+
+ACTIVE_BLOCKED_DOMAINS_PATH = BASE_DIR / "data" / "active_blocked_domains.json"
+SYSTEM_MODE_PATH = BASE_DIR / "data" / "system_mode.json"
+
+DEFAULT_SYSTEM_MODE = "filtering"
+
+
 
 # Notes:
 # Only handling query/reply/config for now (enough for the PoC).
@@ -87,6 +96,32 @@ CATEGORY_EXPLANATIONS = {
     "ads/tracking": "This domain is associated with advertising or tracking and is blocked as part of the SafeConnect Extended Protection list."
 }
 
+
+def load_system_mode():
+    if not SYSTEM_MODE_PATH.exists():
+        return DEFAULT_SYSTEM_MODE
+
+    try:
+        with SYSTEM_MODE_PATH.open("r") as f:
+            data = json.load(f)
+        return data.get("mode", DEFAULT_SYSTEM_MODE)
+    except Exception:
+        return DEFAULT_SYSTEM_MODE
+
+
+def load_active_blocked_domains():
+    if not ACTIVE_BLOCKED_DOMAINS_PATH.exists():
+        return set()
+
+    try:
+        with ACTIVE_BLOCKED_DOMAINS_PATH.open("r") as f:
+            data = json.load(f)
+        return set(data.get("domains", []))
+    except Exception:
+        return set()
+    
+CURRENT_MODE = load_system_mode()
+BLOCKED_DOMAIN_SET = load_active_blocked_domains()
 
 def classify_block(domain: str):
     """
@@ -206,6 +241,9 @@ def main():
                     action = "blocked"
                 else:
                     action = "allowed"
+                
+                if CURRENT_MODE == "monitoring" and domain in BLOCKED_DOMAIN_SET:
+                    action = "would_block"
 
                 # Build a stable key so re-processing the same log lines doesn't create duplicates.
                 raw_key = f"{q_ts}|{client}|{qtype}|{domain}|{action}|{response}"
@@ -216,7 +254,7 @@ def main():
                 block_reason = None
                 block_source = None
 
-                if action == "blocked":
+                if action in {"blocked", "would_block"}:
                     block_category, block_reason, block_source = classify_block(domain)
 
                 cur = conn.execute(
