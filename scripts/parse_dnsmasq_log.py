@@ -5,6 +5,7 @@ import sqlite3
 import os
 import json
 from pathlib import Path
+from collections import defaultdict, deque
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 LOG_PATH = Path("/var/log/dnsmasq.log")
@@ -195,7 +196,7 @@ def main():
 
     init_db(conn)
 
-    last_query = {}  # domain -> (timestamp, client_ip, query_type)
+    last_query = defaultdict(deque)  # domain -> (timestamp, client_ip, query_type)
 
     inserted = 0
     skipped = 0
@@ -216,7 +217,7 @@ def main():
                 domain = m_query.group("domain").rstrip(".")
                 client = m_query.group("client")
 
-                last_query[domain] = (ts, client, qtype)
+                last_query[domain].append((ts, client, qtype))
                 continue
 
             # reply + config are basically the same for this project:
@@ -231,11 +232,11 @@ def main():
                 domain = m2.group("domain").rstrip(".")
                 response = m2.group("response")
 
-                if domain not in last_query:
+                if domain not in last_query or not last_query[domain]:
                     skipped += 1
                     continue
 
-                q_ts, client, qtype = last_query[domain]
+                q_ts, client, qtype = last_query[domain].popleft()
 
                 if response in {"0.0.0.0", "::"}:
                     action = "blocked"
@@ -276,7 +277,8 @@ def main():
                     skipped += 1  # duplicate ignored
 
                 # Prevent last_query growing indefinitely
-                del last_query[domain]
+                if not last_query[domain]:
+                    del last_query[domain]
                 continue
 
             # Everything else is ignored (forwarded/cached/etc.)
