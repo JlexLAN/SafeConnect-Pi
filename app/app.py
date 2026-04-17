@@ -293,6 +293,8 @@ NOISE_PATTERNS = [
     "mozilla.map.fastly.net",
     "mozilla-ohttp.fastly-edge.com",
     "content-signature-2.cdn.mozilla.net"
+    "location.services.mozilla.com"
+    "raw.githubusercontent.com"
 ]
 
 def is_noise_domain(domain: str) -> bool:
@@ -410,12 +412,29 @@ def update_system_mode():
     if mode not in VALID_SYSTEM_MODES:
         return jsonify({"error": "Invalid mode"}), 400
 
-    success = save_system_mode(mode)
-
-    if not success:
+    if not save_system_mode(mode):
         return jsonify({"error": "Failed to save mode"}), 500
 
-    return jsonify({"mode": mode})
+    config_result = apply_blocklist_configuration()
+    if not config_result.get("success"):
+        return jsonify({
+            "error": "Mode saved but configuration generation failed",
+            "mode": mode,
+            "details": config_result.get("error", "Unknown error")
+        }), 500
+
+    deploy_result = deploy_blocklist_to_dnsmasq()
+    if not deploy_result.get("success"):
+        return jsonify({
+            "error": "Mode saved but dnsmasq deployment failed",
+            "mode": mode,
+            "details": deploy_result.get("message", "Unknown error")
+        }), 500
+
+    return jsonify({
+        "mode": mode,
+        "message": f"Mode changed to {mode} and applied successfully"
+    })
 
 
 @app.route("/top-domains")
