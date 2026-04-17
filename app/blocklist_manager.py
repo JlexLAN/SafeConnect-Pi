@@ -2,6 +2,7 @@
 import json
 import uuid
 import re
+import time
 import requests
 import subprocess
 from datetime import datetime, timezone
@@ -550,19 +551,31 @@ def deploy_current_mode_configuration():
     ensure_generated_dir()
     mode = load_system_mode()
 
+    start_total = time.time()
+
     if mode == "monitoring":
+        start_write = time.time()
         content = generate_monitoring_dnsmasq_config()
         GENERATED_FILE.write_text(content, encoding="utf-8")
+        print(f"[TIMING] Monitoring config write: {time.time() - start_write:.3f}s")
     else:
         if not FILTERING_CONFIG_PATH.exists():
             return {
                 "success": False,
                 "message": "Prepared filtering configuration was not found. Apply configuration first."
             }
-
+        
+        start_copy = time.time()
         GENERATED_FILE.write_text(
             FILTERING_CONFIG_PATH.read_text(encoding="utf-8"),
             encoding="utf-8"
         )
+        print(f"[TIMING] Filtering config copy: {time.time() - start_copy:.3f}s")
+    
 
-    return deploy_blocklist_to_dnsmasq()
+    start_deploy = time.time()
+    result = deploy_blocklist_to_dnsmasq()
+    print(f"[TIMING] dnsmasq deploy/restart: {time.time() - start_deploy:.3f}s")
+    print(f"[TIMING] Total mode deployment ({mode}): {time.time() - start_total:.3f}s")
+
+    return result
