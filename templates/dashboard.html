@@ -34,10 +34,12 @@
       </div>
 
       <div class="mode">
-        <label for="modeSelect">Mode:</label>
-        <select id="modeSelect" disabled>
-          <option selected>DNS Filtering</option>
+        <label for="modeSelect" class="mode-label">Mode:</label>
+        <select id="modeSelect" class="mode-select" aria-label="System mode">
+          <option value="filtering">Filtering</option>
+          <option value="monitoring">Monitoring</option>
         </select>
+        <span id="modeFeedback" class="mode-feedback" aria-live="polite"></span>
       </div>
 
       <div class="refresh">Refresh: <span id="lastRefresh">--</span></div>

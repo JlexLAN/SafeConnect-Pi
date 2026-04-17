@@ -46,6 +46,87 @@ function setDnsStatus(ok, msg) {
   el.classList.add(ok ? "ok" : "bad");
 }
 
+async function loadSystemMode() {
+  const select = document.getElementById("modeSelect");
+  const feedback = document.getElementById("modeFeedback");
+
+  if (!select) return;
+
+  try {
+    const res = await fetch("/system-mode");
+
+    if (res.status === 401) {
+      window.location.href = "/login";
+      return;
+    }
+
+    if (!res.ok) {
+      throw new Error("Failed to load system mode");
+    }
+
+    const data = await res.json();
+    if (data.mode) {
+      select.value = data.mode;
+      select.dataset.currentMode = data.mode;
+    }
+
+  } catch (err) {
+    console.error("Error loading system mode:", err);
+    if (feedback) {
+      feedback.textContent = "Unable to load mode";
+    }
+  }
+}
+
+async function updateSystemMode(mode) {
+  const feedback = document.getElementById("modeFeedback");
+
+  try {
+    const res = await fetch("/system-mode", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ mode })
+    });
+
+    if (res.status === 401) {
+      window.location.href = "/login";
+      return false;
+    }
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to update mode");
+    }
+
+    return true;
+  } catch (err) {
+    console.error("Error updating system mode:", err);
+    return false;
+  }
+}
+
+function initModeSelector() {
+  const select = document.getElementById("modeSelect");
+
+  if (!select) return;
+
+  select.addEventListener("change", async function () {
+    const previousValue = select.dataset.currentMode || select.value;
+    const newValue = select.value;
+
+    const ok = await updateSystemMode(newValue);
+
+    if (ok) {
+      select.dataset.currentMode = newValue;
+    } else {
+      select.value = previousValue;
+    }
+  });
+}
+
 // Track whether the last refresh cycle had any failures
 let lastCycleHadFailure = false;
 
@@ -367,6 +448,8 @@ async function refreshAll() {
 
 // Initial load + interval
 document.addEventListener("DOMContentLoaded", () => {
+  initModeSelector();
+  loadSystemMode();
   refreshAll();
   setInterval(refreshAll, 10000);
 });
