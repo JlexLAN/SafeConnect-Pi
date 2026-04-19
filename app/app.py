@@ -310,39 +310,33 @@ def get_system_notices():
         "protection_lists": f"{enabled_count} enabled"
     }
 
-NOISE_PATTERNS = [
-    "connectivity-check.ubuntu.com",
-    "detectportal.firefox.com",
-    "incoming.telemetry.mozilla.org",
-    "firefox.settings.services.mozilla.com",
-    "merino.services.mozilla.com",
-    "push.services.mozilla.com",
-    "normandy.cdn.mozilla.net",
-    "ads.mozilla.org",
-    "snapcraft.io",
-    "ntp.ubuntu.com",
-    "changelogs.ubuntu.com",
-    "fwupd.org",
-    "motd.ubuntu.com",
-    "cdn77.org",
-    "zenfoliosite.com",
-    "pxf.io",
-    "oisd.nl",
-    "fastly.net",
-    "fastly-edge.com",
-    "mozilla.map.fastly.net",
-    "mozilla-ohttp.fastly-edge.com",
-    "content-signature-2.cdn.mozilla.net",
-    "location.services.mozilla.com",
-    "raw.githubusercontent.com",
-]
+NOISE_PATTERNS_PATH = Path("data/noise_patterns.json")
+
+def load_noise_patterns() -> list:
+    """Load noise filter patterns from JSON file."""
+    if not NOISE_PATTERNS_PATH.exists():
+        return []
+    try:
+        with NOISE_PATTERNS_PATH.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            return data
+    except (OSError, json.JSONDecodeError):
+        pass
+    return []
+
+# Cached at startup — call reload_noise_patterns() to refresh
+NOISE_PATTERNS = load_noise_patterns()
+
+def reload_noise_patterns():
+    """Reload noise patterns from disk into the global cache."""
+    global NOISE_PATTERNS
+    NOISE_PATTERNS = load_noise_patterns()
 
 def is_noise_domain(domain: str) -> bool:
     if not domain:
         return False
-
     domain = domain.lower().strip()
-
     return any(pattern in domain for pattern in NOISE_PATTERNS)
 
 def load_auth_config():
@@ -544,6 +538,13 @@ def dashboard():
 @login_required
 def get_system_mode():
     return jsonify({"mode": load_system_mode()})
+
+@app.route("/admin/reload-noise", methods=["POST"])
+@login_required
+def reload_noise():
+    reload_noise_patterns()
+    return jsonify({"message": f"Noise patterns reloaded. {len(NOISE_PATTERNS)} patterns active."})
+
 
 # Blocklists and Whitelist routes \/
 
