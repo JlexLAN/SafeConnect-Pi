@@ -527,7 +527,7 @@ def recent():
 @login_required
 def devices():
     return jsonify({
-        "devices": get_active_devices(window_minutes=15)
+        "devices": get_active_devices(window_minutes=99999)
     })
 
 @app.route("/notices")
