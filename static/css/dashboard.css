@@ -784,15 +784,14 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 }
 
 
+ 
+
+/* RESPONSIVE: tablet/laptop */
 @media (max-width: 1000px) {
   .blocklists-layout {
     grid-template-rows: auto auto;
   }
-}
 
-
-/* RESPONSIVE: tablet/laptop */
-@media (max-width: 1000px) {
   .topbar {
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto auto;

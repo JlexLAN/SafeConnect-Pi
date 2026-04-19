@@ -32,6 +32,11 @@ app = Flask(
     static_folder="../static"
 )
 app.secret_key = os.environ.get("SAFECONNECT_SECRET_KEY", "safeconnect-dev-key")
+#secret = os.environ.get("SAFECONNECT_SECRET_KEY")
+#if not secret:
+#    raise RuntimeError("SAFECONNECT_SECRET_KEY environment variable is not set")
+#app.secret_key = secret
+
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
@@ -177,7 +182,7 @@ def save_system_mode(mode):
     except OSError:
         return False
 
-    
+    #Is this dead code block?
 def parse_syslog_timestamp(ts: str):
     """
     Convert timestamps like 'Mar 20 11:13:39' into a datetime object
@@ -188,19 +193,18 @@ def parse_syslog_timestamp(ts: str):
         return datetime.strptime(f"{year} {ts}", "%Y %b %d %H:%M:%S")
     except Exception:
         return None
+    
 
 def get_active_devices(window_minutes=15):
     conn = get_db()
+    cutoff = datetime.now() - timedelta(minutes=window_minutes)
 
     rows = conn.execute("""
         SELECT client_ip,
+               timestamp,
                COUNT(*) AS total_queries,
                SUM(CASE WHEN action='blocked' THEN 1 ELSE 0 END) AS blocked_queries
-        FROM (
-            SELECT * FROM dns_events
-            ORDER BY id DESC
-            LIMIT 200
-        )
+        FROM dns_events
         WHERE client_ip IS NOT NULL
           AND client_ip != ''
           AND client_ip != '127.0.0.1'
@@ -211,8 +215,11 @@ def get_active_devices(window_minutes=15):
     devices = []
 
     for r in rows:
-        ip = r["client_ip"]
+        ts = parse_syslog_timestamp(r["timestamp"])
+        if ts and ts < cutoff:
+            continue
 
+        ip = r["client_ip"]
         devices.append({
             "client_ip": ip,
             "hostname": get_device_name(ip),
@@ -220,6 +227,39 @@ def get_active_devices(window_minutes=15):
         })
 
     return devices
+
+
+#def get_active_devices(window_minutes=15):
+    #conn = get_db()
+
+   # rows = conn.execute("""
+   #     SELECT client_ip,
+   #            COUNT(*) AS total_queries,
+    #           SUM(CASE WHEN action='blocked' THEN 1 ELSE 0 END) AS blocked_queries
+   #     FROM (
+   #         SELECT * FROM dns_events
+   #         ORDER BY id DESC
+    #        LIMIT 200
+   #     )
+   #     WHERE client_ip IS NOT NULL
+   #       AND client_ip != ''
+    #      AND client_ip != '127.0.0.1'
+   #     GROUP BY client_ip
+    #    ORDER BY total_queries DESC
+   # """).fetchall()
+
+   # devices = []
+
+   # for r in rows:
+   #     ip = r["client_ip"]
+#
+   #     devices.append({
+   #         "client_ip": ip,
+   #         "hostname": get_device_name(ip),
+   #         "blocked_queries": r["blocked_queries"] or 0
+   #     })
+
+   # return devices 
 
 
 DEVICE_ALIASES = {
@@ -292,9 +332,9 @@ NOISE_PATTERNS = [
     "fastly-edge.com",
     "mozilla.map.fastly.net",
     "mozilla-ohttp.fastly-edge.com",
-    "content-signature-2.cdn.mozilla.net"
-    "location.services.mozilla.com"
-    "raw.githubusercontent.com"
+    "content-signature-2.cdn.mozilla.net",
+    "location.services.mozilla.com",
+    "raw.githubusercontent.com",
 ]
 
 def is_noise_domain(domain: str) -> bool:
@@ -322,6 +362,9 @@ def login_required(view_func):
             return redirect(url_for("login"))
         return view_func(*args, **kwargs)
     return wrapped_view
+
+
+# Note ----No brute-force protection on /login------- #
 
 @app.route("/login", methods=["GET", "POST"])
 def login():

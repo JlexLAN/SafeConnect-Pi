@@ -140,8 +140,7 @@ def load_active_blocked_domains():
     except Exception:
         return set()
     
-CURRENT_MODE = load_system_mode()
-BLOCKED_DOMAIN_SET = load_active_blocked_domains()
+
 
 def classify_block(domain: str):
     """
@@ -217,6 +216,9 @@ def main():
     conn.execute("PRAGMA synchronous=NORMAL;")
 
     init_db(conn)
+
+    CURRENT_MODE = load_system_mode()
+    BLOCKED_DOMAIN_SET = load_active_blocked_domains()
 
     last_query = defaultdict(deque)  # domain -> (timestamp, client_ip, query_type)
 

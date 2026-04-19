@@ -13,7 +13,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 BLOCKLIST_DIR = BASE_DIR / "blocklists"
 SOURCES_FILE = BLOCKLIST_DIR / "sources.json"
 GENERATED_DIR = BLOCKLIST_DIR / "generated"
-GENERATED_FILE = GENERATED_DIR / "safeconnect_blocklist.conf"
 GENERATED_BLOCKLIST_PATH = BASE_DIR / "blocklists" / "generated" / "safeconnect_blocklist.conf"
 LIVE_DNSMASQ_BLOCKLIST_PATH = Path("/etc/dnsmasq.d/safeconnect_blocklist.conf")
 FILTERING_CONFIG_PATH = GENERATED_DIR / "safeconnect_blocklist_filtering.conf"
@@ -555,7 +554,7 @@ def deploy_current_mode_configuration():
     if mode == "monitoring":
         # Fast: write empty/no-op config
         content = generate_monitoring_dnsmasq_config()
-        GENERATED_FILE.write_text(content, encoding="utf-8")
+        GENERATED_BLOCKLIST_PATH.write_text(content, encoding="utf-8")
 
     elif mode == "filtering":
         # Fast: reuse pre-built config
@@ -565,7 +564,7 @@ def deploy_current_mode_configuration():
                 "message": "Filtering config not prepared. Please apply configuration first."
             }
 
-        GENERATED_FILE.write_text(
+        GENERATED_BLOCKLIST_PATH.write_text(
             FILTERING_CONFIG_PATH.read_text(encoding="utf-8"),
             encoding="utf-8"
         )

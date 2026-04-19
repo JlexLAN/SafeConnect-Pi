@@ -274,7 +274,7 @@ function getCategoryBadgeClass(category) {
 
 function renderBlockedTableAndSummary(recentEvents) {
   const tbody = document.getElementById("blockedRecentBody");
-  const mostBlockedEl = document.getElementById("mostBlockedDomain");
+  //const mostBlockedEl = document.getElementById("mostBlockedDomain");
   
   if (!tbody) return;
 
@@ -311,7 +311,7 @@ function renderBlockedTableAndSummary(recentEvents) {
   }
 
 
-  const counts = new Map();
+  //const counts = new Map();
 
   blocked.forEach(ev => {
     const domainRaw = ev.domain || "--";
@@ -338,23 +338,24 @@ function renderBlockedTableAndSummary(recentEvents) {
     `;
     tbody.appendChild(tr);
 
-    counts.set(domainRaw, (counts.get(domainRaw) || 0) + 1);
+    //counts.set(domainRaw, (counts.get(domainRaw) || 0) + 1);
   });
 
-  // Most blocked domain (within displayed blocked set)
-  if (mostBlockedEl) {
-    let bestDomain = "--";
-    let bestCount = -1;
 
-    for (const [d, c] of counts.entries()) {
-      if (c > bestCount) {
-        bestDomain = d;
-        bestCount = c;
-      }
-    }
-    mostBlockedEl.textContent = bestDomain;
-  }
-}
+  // Most blocked domain (within displayed blocked set)
+//   if (mostBlockedEl) {
+//     let bestDomain = "--";
+//     let bestCount = -1;
+
+//     for (const [d, c] of counts.entries()) {
+//       if (c > bestCount) {
+//         bestDomain = d;
+//         bestCount = c;
+//       }
+//     }
+//     mostBlockedEl.textContent = bestDomain;
+//   }
+ }
 
 async function loadRecent() {
   try {
