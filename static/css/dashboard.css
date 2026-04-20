@@ -492,8 +492,8 @@ h2 {
 
 .subheading { 
   margin: 0;
-  padding: 6px 12px; 
-  font-size: 13px;
+  padding: 8px 14px; 
+  font-size: 14px;
   font-weight: 700;
   text-align: left;
   color: var(--text);
@@ -509,10 +509,10 @@ h2 {
 
 
 .bars { 
-  padding: 4px 12px 8px; 
+  padding: 6px 14px 10px; 
   justify-content: stretch;
   display: grid; 
-  gap: 6px;
+  gap: 8px;
   flex: 1;
   overflow: auto;
   min-height: 0;
@@ -522,14 +522,14 @@ h2 {
 .bar-row:hover {
   background: rgba(0, 0, 0, 0.03);
 }
-.bar-row { display: grid; grid-template-columns: 155px 1fr 70px; align-items: center; gap: 8px; }
-.bar-label { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar { height: 14px; border: 1px solid #333; background: #eee; width: 100%;}
+.bar-row { display: grid; grid-template-columns: 170px 1fr 56px; align-items: center; gap: 10px; }
+.bar-label { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { height: 16px; border: 1px solid #333; background: #eee; width: 100%;}
 .bar-fill { height: 100%; 
   background: linear-gradient(to right, #b84701, #ff7a1a);
   border-right: 1px solid #b34a00;
   width: 30%; } 
-.bar-count { font-size: 12px; text-align: center; color: var(--muted); padding-right: 8px; }
+.bar-count { font-size: 13px; text-align: center; color: var(--muted); padding-right: 8px; font-weight: 700;}
 
 /* Right top block */
 .right-top {
