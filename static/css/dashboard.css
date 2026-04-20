@@ -238,6 +238,22 @@ html, body {
   background: #ececec;
 }
 
+/* Would-block styling */
+
+.would-block {
+  color: #8a6d3b;
+  font-weight: 600;
+}
+
+.would-block-row {
+  background-color: #f5f1e6;
+}
+
+#recentQueriesTable td:nth-child(4).would-block {
+  color: #8a6d3b;
+  font-weight: 600;
+}
+
 /* Blocked (recent) table alignment */
 #blockedRecentBody td {
   vertical-align: middle;
@@ -557,6 +573,10 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   padding-bottom: 4px;
 }
 
+.recentQueriesWrap {
+  max-height: 420px;
+}
+
 /* Keep Timestamp + IP from wrapping (they look better fixed on one line) */
 #recentQueriesTable th:nth-child(1),
 #recentQueriesTable td:nth-child(1) {
@@ -595,6 +615,19 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   font-weight: 500;
 }
 
+#recentQueriesTable td:nth-child(4).would-block {
+  color: #8a6d3b;
+  font-weight: 600;
+}
+
+#recentQueriesTable tr.would-block-row td:first-child {
+  border-left: 3px solid #8a6d3b;
+}
+
+.recentQueriesWrap {
+  max-height: 420px;
+}
+
 /* Domain emphasis */
 #recentQueriesTable td.domain-cell {
   font-weight: 600;
@@ -615,6 +648,10 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
 #recentQueriesTable tr.blocked-row td:first-child {
   border-left: 3px solid #b71c1c;
+}
+
+#recentQueriesTable tr.would-block-row td:first-child {
+  border-left: 3px solid #8a6d3b;
 }
 
 .note { padding: 8px 12px; font-size: 12px; }

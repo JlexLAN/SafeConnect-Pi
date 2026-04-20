@@ -48,7 +48,6 @@ function setDnsStatus(ok, msg) {
 
 async function loadSystemMode() {
   const select = document.getElementById("modeSelect");
-  const feedback = document.getElementById("modeFeedback");
 
   if (!select) return;
 
@@ -72,14 +71,10 @@ async function loadSystemMode() {
 
   } catch (err) {
     console.error("Error loading system mode:", err);
-    if (feedback) {
-      feedback.textContent = "Unable to load mode";
     }
   }
-}
 
 async function updateSystemMode(mode) {
-  const feedback = document.getElementById("modeFeedback");
 
   try {
     const res = await fetch("/system-mode", {
@@ -274,7 +269,7 @@ function getCategoryBadgeClass(category) {
 
 function renderBlockedTableAndSummary(recentEvents) {
   const tbody = document.getElementById("blockedRecentBody");
-  //const mostBlockedEl = document.getElementById("mostBlockedDomain");
+  const mostBlockedEl = document.getElementById("mostBlockedDomain");
   
   if (!tbody) return;
 
@@ -393,9 +388,12 @@ async function loadRecent() {
       const action = escapeHtml(actionRaw);
       const actionClass = actionRaw === "BLOCKED" ? "blocked"
                         : actionRaw === "ALLOWED" ? "allowed"
+                        :actionRaw === "WOULD_BLOCK" ? "would-block"
                         : "";
       if (actionRaw === "BLOCKED") {
         tr.classList.add("blocked-row");
+      } else if (actionRaw === "WOULD_BLOCK") {
+        tr.classList.add("would-block-row");
       }
       
       tr.innerHTML = `
