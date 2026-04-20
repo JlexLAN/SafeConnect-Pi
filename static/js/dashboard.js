@@ -293,7 +293,7 @@ function renderBlockedTableAndSummary(recentEvents) {
     seenDomains.add(domainKey);
     blocked.push(ev);
 
-    if (blocked.length >= 10) break;
+    if (blocked.length >= 100) break;
   }
 
   tbody.innerHTML = "";
