@@ -422,6 +422,7 @@ async function loadRecent() {
       const domain = escapeHtml(domainRaw);
       const actionRaw = String(ev.action ?? "--").toUpperCase();
       const action = escapeHtml(actionRaw);
+
       const actionClass = actionRaw === "BLOCKED" ? "blocked"
                         : actionRaw === "ALLOWED" ? "allowed"
                         :actionRaw === "WOULD_BLOCK" ? "would-block"
@@ -436,7 +437,13 @@ async function loadRecent() {
         <td>${timestamp}</td>
         <td>${ip}</td>
         <td title="${domain}" class="domain-cell">${domain}</td>
-        <td class="${actionClass}">${action}</td>
+        <td class="${actionClass}" title="${
+          actionRaw === "WOULD_BLOCK"
+            ? "This request would be blocked if Filtering mode was active"
+            : ""
+        }">
+          ${action}
+        </td>
       `;
 
 
