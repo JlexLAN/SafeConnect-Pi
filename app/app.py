@@ -513,7 +513,7 @@ def recent():
     ).fetchall()
     
     filtered_rows = [r for r in rows if not is_noise_domain(r["domain"])]
-    filtered_rows = filtered_rows[:20]
+    filtered_rows = filtered_rows[:100]
 
     data = [
         {
