@@ -241,17 +241,48 @@ html, body {
 /* Would-block styling */
 
 .would-block {
-  color: #8a6d3b;
+  color: #9c6b00;
   font-weight: 600;
 }
 
 .would-block-row {
-  background-color: #f5f1e6;
+  background-color: #fdf6e3; /* lighter + clearer */
 }
 
 #recentQueriesTable td:nth-child(4).would-block {
   color: #8a6d3b;
   font-weight: 600;
+}
+
+#recentQueriesTable tr.would-block-row td.domain-cell {
+  color: #9c6b00;
+}
+
+#recentQueriesTable td:nth-child(1) {
+  font-family: monospace;
+  font-size: 11px;
+}
+
+.legend-inline {
+  margin-left: 10px;
+  font-size: 10px;
+  font-weight: normal;
+}
+
+.legend {
+  margin-left: 6px;
+}
+
+.legend.blocked {
+  color: #b71c1c;
+}
+
+.legend.would-block {
+  color: #9c6b00;
+}
+
+.legend.allowed {
+  color: #2e7d32;
 }
 
 /* Blocked (recent) table alignment */
