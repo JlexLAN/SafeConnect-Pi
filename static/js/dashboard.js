@@ -257,14 +257,14 @@ async function loadTopDomains() {
     }
     barsEl.innerHTML = "";
 
-    //Find the highest hit count for proportional scaling
+    // Find the highest hit count for proportional scaling
     const maxHits = Math.max(...data.map(item => item.hits), 1);
 
-    data.forEach(item => {
+    data.forEach((item, index) => {
       const percentage = Math.round((item.hits / maxHits) * 100);
 
       const row = document.createElement("div");
-      row.className = "bar-row";
+      row.className = "bar-row" + (index === 0 ? " top-domain" : "");
 
       row.innerHTML = `
         <div class="bar-label" title="${escapeHtml(item.domain)}">${escapeHtml(item.domain)}</div>
