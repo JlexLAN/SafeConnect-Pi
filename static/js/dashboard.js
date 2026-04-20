@@ -341,7 +341,10 @@ function renderBlockedTableAndSummary(recentEvents) {
       <td>${ip}</td>
       <td><span class="${badgeClass}">${category}</span></td>
       <td class="reason-cell">
-        <span class="info-badge" title="${reason}">i</span>
+        <span class="info-badge">
+          i
+          <span class="tooltip-box">${reason}</span>
+        </span>
       </td>
     `;
     tbody.appendChild(tr);

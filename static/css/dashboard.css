@@ -559,6 +559,29 @@ h2 {
   color: white;
   cursor: help;
   user-select: none;
+  position: relative;
+}
+
+.tooltip-box {
+  position: absolute;
+  bottom: 125%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 260px;
+  padding: 8px 10px;
+  font-size: 12px;
+  background: rgba(40, 40, 40, 0.95);
+  color: #fff;
+  border-radius: 6px;
+  white-space: normal;
+  text-align: center;
+  z-index: 10;
+  display: none;
+}
+
+.info-badge:hover .tooltip-box{
+  filter: brightness(1.1);
+  display: block;
 }
 
 .tooltip {
