@@ -46,6 +46,23 @@ function setDnsStatus(ok, msg) {
   el.classList.add(ok ? "ok" : "bad");
 }
 
+function updateBlockingStatus(mode) {
+  const el = document.getElementById("blockedStatus");
+  if (!el) return;
+
+  const value = String(mode || "").toLowerCase();
+
+  el.classList.remove("ok", "bad");
+
+  if (value === "monitoring") {
+    el.textContent = "Monitoring only";
+    el.classList.add("bad");
+  } else {
+    el.textContent = "Enabled";
+    el.classList.add("ok");
+  }
+}
+
 async function loadSystemMode() {
   const select = document.getElementById("modeSelect");
 
@@ -67,6 +84,7 @@ async function loadSystemMode() {
     if (data.mode) {
       select.value = data.mode;
       select.dataset.currentMode = data.mode;
+      updateBlockingStatus(data.mode);
     }
 
   } catch (err) {
@@ -95,6 +113,8 @@ async function updateSystemMode(mode) {
     if (!res.ok) {
       throw new Error(data.error || "Failed to update mode");
     }
+
+    updateBlockingStatus(mode);
 
     return true;
   } catch (err) {
