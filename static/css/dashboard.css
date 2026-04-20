@@ -54,7 +54,7 @@ html, body {
     width: 100%;
 }
 
-.brand { font-size: 26px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; margin-right: 80px; }
+.brand { font-size: 26px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; margin-right: 40px; }
 .brand-accent {
   color: var(--accent);
   
@@ -76,7 +76,7 @@ html, body {
   color: var(--text);
   text-decoration: none;
   white-space: nowrap;
-  padding-right: 20px;
+  padding-right: 15px;
 }
 
 .nav-link:hover {
@@ -128,7 +128,6 @@ html, body {
   gap: 8px;
   white-space: nowrap;
   font-size: 12px;
-  margin-left: 10px;
   padding-right: 30px;
 }
 
