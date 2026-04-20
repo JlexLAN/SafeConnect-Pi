@@ -47,7 +47,7 @@ html, body {
     grid-template-columns: auto 1fr auto auto auto auto;
     gap: 10px;
     align-items: center;
-    padding: 12px 12px;
+    padding: 10px 12px;
     margin: 0;
     background: rgba(255,255,255,0.4);
     backdrop-filter: blur(4px);
@@ -155,7 +155,7 @@ html, body {
   
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 1.3fr;
+  grid-template-columns: 1.1fr 1.3fr;
   grid-template-rows: minmax(200px, 1.0fr) 
                       minmax(220px, 0.8fr)
                       auto;
@@ -516,6 +516,7 @@ h2 {
   flex: 1;
   overflow: auto;
   min-height: 0;
+  max-height: 100%;
   align-content: start;
  }
 
