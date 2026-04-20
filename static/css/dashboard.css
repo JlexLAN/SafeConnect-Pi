@@ -619,6 +619,16 @@ h2 {
   display: block;
 }
 
+.action-tooltip-trigger {
+  position: relative;
+  display: inline-block;
+  cursor: help;
+}
+
+.action-tooltip-trigger:hover .tooltip-box {
+  display: block;
+}
+
 
 /* Status column */
 .status-column { display: grid; gap: 10px; }

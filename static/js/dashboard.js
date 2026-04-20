@@ -437,12 +437,15 @@ async function loadRecent() {
         <td>${timestamp}</td>
         <td>${ip}</td>
         <td title="${domain}" class="domain-cell">${domain}</td>
-        <td class="${actionClass}" title="${
-          actionRaw === "WOULD_BLOCK"
-            ? "This request would be blocked if Filtering mode was active"
-            : ""
-        }">
-          ${action}
+        <td class="${actionClass}">
+          ${
+            actionRaw === "WOULD_BLOCK"
+              ? `<span class="action-tooltip-trigger">
+                  ${action}
+                  <span class="tooltip-box">This request would be blocked if Filtering mode was active.</span>
+                </span>`
+              : action
+          }
         </td>
       `;
 
