@@ -2,7 +2,6 @@
 import hashlib
 import re
 import sqlite3
-import os
 import json
 from pathlib import Path
 from collections import defaultdict, deque
@@ -79,23 +78,17 @@ CATEGORY_RULES = {
     ]
 }
 
-DEFAULT_BLOCK_CATEGORY = "policy"
-DEFAULT_BLOCK_REASON = "This domain is blocked as part of the SafeConnect Extended Protection list."
-
-ACTIVE_BLOCK_SOURCE = "SafeConnect Extended Protection list"
+DEFAULT_BLOCK_CATEGORY = "general"
+DEFAULT_BLOCK_REASON = "This domain is blocked by the active SafeConnect protection policy."
+ACTIVE_BLOCK_SOURCE = "SafeConnect protection list"
 
 CATEGORY_EXPLANATIONS = {
-    "adult": "This domain is associated with adult content and is blocked as part of the SafeConnect Extended Protection list.",
-    
-    "malware": "This domain is known to distribute malicious software and is blocked as part of the SafeConnect Extended Protection list.",
-    
-    "phishing": "This domain may be associated with phishing activity and is blocked as part of the SafeConnect Extended Protection list.",
-    
-    "gambling": "This domain is related to gambling services and is blocked as part of the SafeConnect Extended Protection list.",
-    
-    "social media": "This domain is associated with social media platforms and may be blocked as part of the SafeConnect Extended Protection list.",
-    
-    "ads/tracking": "This domain is associated with advertising or tracking and is blocked as part of the SafeConnect Extended Protection list."
+    "adult": "This domain is associated with adult content and is blocked by the active SafeConnect protection policy.",
+    "malware": "This domain is associated with malicious activity and is blocked by the active SafeConnect protection policy.",
+    "phishing": "This domain may be associated with phishing activity and is blocked by the active SafeConnect protection policy.",
+    "gambling": "This domain is related to gambling services and is blocked by the active SafeConnect protection policy.",
+    "social media": "This domain is associated with social media and is blocked by the active SafeConnect protection policy.",
+    "ads/tracking": "This domain is associated with advertising or tracking and is blocked by the active SafeConnect protection policy."
 }
 
 def load_parser_state() -> int:
@@ -122,7 +115,7 @@ def load_system_mode():
         return DEFAULT_SYSTEM_MODE
 
     try:
-        with SYSTEM_MODE_PATH.open("r") as f:
+        with SYSTEM_MODE_PATH.open("r", encoding="utf-8") as f:
             data = json.load(f)
         return data.get("mode", DEFAULT_SYSTEM_MODE)
     except Exception:
@@ -130,16 +123,66 @@ def load_system_mode():
 
 
 def load_active_blocked_domains():
+    """
+    Load blocked domain metadata from the active snapshot file.
+
+    Returns:
+        {
+            "example.com": {
+                "category": "adult",
+                "source": "Adult-content protection list",
+                "source_url": "https://..."
+            }
+        }
+    """
     if not ACTIVE_BLOCKED_DOMAINS_PATH.exists():
-        return set()
+        return {}
 
     try:
-        with ACTIVE_BLOCKED_DOMAINS_PATH.open("r") as f:
+        with ACTIVE_BLOCKED_DOMAINS_PATH.open("r", encoding="utf-8") as f:
             data = json.load(f)
-        return set(data.get("domains", []))
+
+        domains = data.get("domains", {})
+        if isinstance(domains, dict):
+            return domains
+
+        return {}
     except Exception:
-        return set()
+        return {}
     
+CURRENT_MODE = load_system_mode()
+BLOCKED_DOMAIN_METADATA = load_active_blocked_domains()
+    
+def classify_block_from_metadata(domain: str):
+    """
+    Return (block_category, block_reason, block_source) using saved blocklist metadata
+    when available, otherwise fall back to keyword-based classification.
+    """
+    metadata = BLOCKED_DOMAIN_METADATA.get(domain.lower())
+
+    if metadata:
+        category = metadata.get("category", "general")
+        source_label = metadata.get("source", "SafeConnect protection list")
+
+        reason_map = {
+            "adult": "This domain is blocked because it appears in an adult-content protection list.",
+            "gambling": "This domain is blocked because it appears in a gambling protection list.",
+            "piracy": "This domain is blocked because it appears in an anti-piracy protection list.",
+            "threat": "This domain is blocked because it appears in a threat intelligence feed.",
+            "url shortener": "This domain is blocked because it appears in a URL shortener protection list.",
+            "social media": "This domain is blocked because it appears in a social media protection list.",
+            "abused tld": "This domain is blocked because it appears in an abused TLD protection list.",
+            "general": "This domain is blocked because it appears in the general SafeConnect protection list.",
+        }
+
+        block_reason = reason_map.get(
+            category,
+            "This domain is blocked by the active SafeConnect protection policy."
+        )
+
+        return category, block_reason, source_label
+
+    return classify_block(domain)
 
 
 def classify_block(domain: str):
@@ -217,9 +260,6 @@ def main():
 
     init_db(conn)
 
-    CURRENT_MODE = load_system_mode()
-    BLOCKED_DOMAIN_SET = load_active_blocked_domains()
-
     last_query = defaultdict(deque)  # domain -> (timestamp, client_ip, query_type)
 
     inserted = 0
@@ -275,7 +315,7 @@ def main():
                 if ( 
                     CURRENT_MODE == "monitoring"
                     and action == "allowed"
-                    and domain in BLOCKED_DOMAIN_SET
+                    and domain in BLOCKED_DOMAIN_METADATA
                 ):
                     action = "would_block"
 
@@ -290,7 +330,7 @@ def main():
                 block_source = None
 
                 if action in {"blocked", "would_block"}:
-                    block_category, block_reason, block_source = classify_block(domain)
+                    block_category, block_reason, block_source = classify_block_from_metadata(domain)
 
                 cur = conn.execute(
                     """
