@@ -55,7 +55,7 @@ function updateBlockingStatus(mode) {
   el.classList.remove("ok", "bad");
 
   if (value === "monitoring") {
-    el.textContent = "Monitoring only";
+    el.textContent = "Monitoring";
     el.classList.add("bad");
   } else {
     el.textContent = "Enabled";
