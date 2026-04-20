@@ -238,6 +238,31 @@ html, body {
   background: #ececec;
 }
 
+.badge-gambling {
+  color: #5e3a87;
+  background: #efe6f8;
+}
+
+.badge-piracy {
+  color: #8a4b00;
+  background: #f8e6cf;
+}
+
+.badge-threat {
+  color: #7a1010;
+  background: #f3d6d6;
+}
+
+.badge-url {
+  color: #2f6f6f;
+  background: #dff2f2;
+}
+
+.badge-tld {
+  color: #6a4b1c;
+  background: #f3ead9;
+}
+
 /* Would-block styling */
 
 .would-block {
@@ -529,10 +554,67 @@ h2 {
   font-size: 12px;
   font-weight: bold;
   background: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
   color: white;
   cursor: help;
   user-select: none;
 }
+
+.tooltip {
+  position: relative;
+  display: inline-block;
+}
+
+.tooltip-text {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+
+  position: absolute;
+  bottom: 125%;
+  left: 50%;
+  transform: translateX(-50%);
+
+  min-width: 220px;
+  max-width: 280px;
+
+  padding: 8px 10px;
+  border-radius: 6px;
+
+  font-size: 12px;
+  line-height: 1.4;
+
+  background: #2b2b2b;
+  color: #fff;
+
+  text-align: left;
+  white-space: normal;
+
+  z-index: 10;
+
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+}
+
+/* Arrow */
+.tooltip-text::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+
+  border-width: 5px;
+  border-style: solid;
+  border-color: #2b2b2b transparent transparent transparent;
+}
+
+/* Show on hover */
+.tooltip:hover .tooltip-text {
+  visibility: visible;
+  opacity: 1;
+}
+
 
 /* Status column */
 .status-column { display: grid; gap: 10px; }

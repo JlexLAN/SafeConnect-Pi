@@ -267,10 +267,15 @@ function getCategoryBadgeClass(category) {
   const value = String(category || "").toLowerCase().trim();
 
   if (value === "adult") return "badge badge-adult";
-  if (value === "malware") return "badge badge-malware";
+  if (value === "malware" || value === "threat") return "badge badge-threat";
   if (value === "phishing") return "badge badge-phishing";
   if (value === "social media") return "badge badge-social";
   if (value === "ads/tracking") return "badge badge-ads";
+  if (value === "gambling") return "badge badge-gambling";
+  if (value === "piracy") return "badge badge-piracy";
+  if (value === "url shortener") return "badge badge-url";
+  if (value === "abused tld") return "badge badge-tld";
+
   return "badge badge-policy";
 }
 
@@ -325,7 +330,8 @@ function renderBlockedTableAndSummary(recentEvents) {
 
     const domain = escapeHtml(domainRaw);
     const ip = escapeHtml(ipRaw);
-    const category = escapeHtml(categoryRaw);
+    const category = escapeHtml(
+      categoryRaw.charAt(0).toUpperCase() + categoryRaw.slice(1));
     const reason = escapeHtml(reasonRaw);
     const badgeClass = getCategoryBadgeClass(categoryRaw);
 
