@@ -263,27 +263,6 @@ html, body {
   font-size: 11px;
 }
 
-.legend-inline {
-  margin-left: 10px;
-  font-size: 10px;
-  font-weight: normal;
-}
-
-.legend {
-  margin-left: 6px;
-}
-
-.legend.blocked {
-  color: #b71c1c;
-}
-
-.legend.would-block {
-  color: #9c6b00;
-}
-
-.legend.allowed {
-  color: #2e7d32;
-}
 
 /* Blocked (recent) table alignment */
 #blockedRecentBody td {

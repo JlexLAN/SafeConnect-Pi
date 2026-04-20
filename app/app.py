@@ -304,8 +304,15 @@ def get_system_notices():
     except Exception:
         enabled_count = 0
 
+    current_mode = load_system_mode()
+
+    if current_mode == "monitoring":
+        system_status = "Monitoring active"
+    else:
+        system_status = "Filtering active"
+
     return {
-        "system_status": "Monitoring active",
+        "system_status": system_status,
         "last_update": latest_event["timestamp"] if latest_event else "--",
         "protection_lists": f"{enabled_count} enabled"
     }
