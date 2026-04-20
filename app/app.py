@@ -427,23 +427,29 @@ def stats():
         "SELECT COUNT(*) AS count FROM dns_events WHERE action='allowed'"
     ).fetchone()["count"]
 
-    # 🔹 NEW: Most blocked domain (all-time)
-    most_blocked_row = conn.execute("""
+    blocked_rows = conn.execute("""
         SELECT domain, COUNT(*) AS hits
         FROM dns_events
         WHERE action='blocked'
         GROUP BY domain
         ORDER BY hits DESC
-        LIMIT 1
-    """).fetchone()
+        LIMIT 50
+    """).fetchall()
 
-    most_blocked = most_blocked_row["domain"] if most_blocked_row else None
+    filtered_blocked_rows = [
+        r for r in blocked_rows if not is_noise_domain(r["domain"])
+    ][:3]
+
+    top_blocked_domains = [
+        {"domain": r["domain"], "hits": r["hits"]}
+        for r in filtered_blocked_rows
+    ]
 
     return jsonify({
         "total_events": total,
         "allowed": allowed,
         "blocked": blocked,
-        "most_blocked_domain": most_blocked
+        "top_blocked_domains": top_blocked_domains
     })
 
 

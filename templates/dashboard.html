@@ -130,13 +130,16 @@
       <!-- BOTTOM LEFT: BLOCKED ACTIVITY SUMMARY -->
       <section class="box blocked-summary" aria-labelledby="blockedSummaryTitle">
         <h2 id="blockedSummaryTitle">Blocked Activity Summary</h2>
-        <div class="summary-row">
-          <span>Blocked (total):</span>
-          <strong id="blockedToday">--</strong>
-        </div>
-        <div class="summary-row">
-          <span>Most blocked domain:</span>
-          <strong id="mostBlockedDomain">--</strong>
+        <div class="summary-list">
+          <div class="summary-item">
+            <span class="label">Blocked (total)</span>
+            <span class="value" id="blockedToday">--</span>
+          </div>
+
+          <div class="summary-item summary-item-top-blocked">
+            <span class="label">Top Blocked</span>
+            <div class="value top-blocked-list" id="topBlockedDomains">--</div>
+          </div>
         </div>
       </section>
 

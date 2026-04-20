@@ -691,6 +691,55 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 }
 .muted { color: var(--muted); }
 
+.summary-list {
+  margin: 0;
+  padding: 14px 20px;
+  font-size: 13px;
+}
+
+.summary-item {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  align-items: center;
+  column-gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e6e6e6;
+}
+
+.summary-item:last-child {
+  border-bottom: none;
+}
+
+.summary-item .label {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.summary-item .value {
+  color: #555;
+  text-align: right;
+}
+
+.summary-item-top-blocked {
+  align-items: start;
+}
+
+.top-blocked-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.top-blocked-list div {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
 /* Footer */
 .footer {
   display: grid;

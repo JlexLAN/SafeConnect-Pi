@@ -198,10 +198,17 @@ async function loadStats() {
     const blockedEl = document.getElementById("blockedToday");
     if (blockedEl) blockedEl.textContent = data.blocked;
     
-    const mostBlockedEl = document.getElementById("mostBlockedDomain");
-    if (mostBlockedEl) {
-      mostBlockedEl.textContent =
-        data.most_blocked_domain ? escapeHtml(data.most_blocked_domain) : "--";
+    const topBlockedEl = document.getElementById("topBlockedDomains");
+    if (topBlockedEl) {
+      const items = Array.isArray(data.top_blocked_domains) ? data.top_blocked_domains : [];
+
+      if (!items.length) {
+        topBlockedEl.textContent = "--";
+      } else {
+        topBlockedEl.innerHTML = items.map(item =>
+          `<div>${escapeHtml(item.domain)} <span class="muted">(${item.hits})</span></div>`
+        ).join("");
+      }
     }
     
   } catch (err) {
@@ -210,8 +217,8 @@ async function loadStats() {
     const blockedEl = document.getElementById("blockedToday");
     if (blockedEl) blockedEl.textContent = "--";
 
-    const mostBlockedEl = document.getElementById("mostBlockedDomain");
-    if (mostBlockedEl) mostBlockedEl.textContent = "--";
+    const topBlockedEl = document.getElementById("topBlockedDomains");
+    if (topBlockedEl) topBlockedEl.textContent = "--";
   }
 }
 
