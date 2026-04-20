@@ -95,11 +95,11 @@ def generate_monitoring_dnsmasq_config() -> str:
     return "\n".join(lines)
 
 
-def save_active_blocked_domains(domains):
-    """Save the final effective blocked domain set for later monitoring comparisons."""
+def save_active_blocked_domains(domain_metadata: dict[str, dict]):
+    """Save the final effective blocked domain metadata for later monitoring comparisons."""
     ACTIVE_BLOCKED_DOMAINS_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    sorted_domains = sorted(set(domains))
+    sorted_domains = dict(sorted(domain_metadata.items()))
 
     payload = {
         "updated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -109,6 +109,7 @@ def save_active_blocked_domains(domains):
 
     with ACTIVE_BLOCKED_DOMAINS_PATH.open("w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
+
 
 def add_blocklist_entry(source: str) -> bool:
     """Add a new blocklist source if it does not already exist and is reachable."""
@@ -332,6 +333,130 @@ def download_blocklist(source_url: str, timeout: int = 15) -> str | None:
     except Exception:
         return None
     
+def classify_source_url(source_url: str) -> tuple[str, str]:
+    """Infer a block category and source label from a blocklist source URL."""
+    s = source_url.strip().lower()
+
+    if "porn" in s:
+        return "adult", "Adult-content protection list"
+
+    if "gambling" in s:
+        return "gambling", "Gambling protection list"
+
+    if "anti.piracy" in s:
+        return "piracy", "Anti-piracy protection list"
+
+    if "tif" in s:
+        return "threat", "Threat intelligence feed"
+
+    if "urlshortener" in s:
+        return "url shortener", "URL shortener protection list"
+
+    if "social" in s:
+        return "social media", "Social media protection list"
+
+    if "spam-tlds-adblock" in s:
+        return "abused tld", "Abused TLD protection list"
+
+    if s.endswith("pro.txt") or "/pro." in s or "/pro/" in s:
+        return "general", "General protection list"
+
+    return "general", "SafeConnect protection list"
+
+CATEGORY_PRIORITY = {
+    "general": 0,
+    "url shortener": 1,
+    "social media": 1,
+    "abused tld": 2,
+    "gambling": 2,
+    "piracy": 2,
+    "adult": 3,
+    "threat": 4,
+}
+
+def should_replace_category(existing_category: str, new_category: str) -> bool:
+    """Return True if the new category is more specific/useful than the existing one."""
+    return CATEGORY_PRIORITY.get(new_category, 0) > CATEGORY_PRIORITY.get(existing_category, 0)
+
+def build_effective_blocked_domain_metadata() -> tuple[dict[str, dict], list[str]]:
+    """
+    Build the final blocked domain metadata from enabled blocklists,
+    removing any enabled whitelist domains.
+
+    Returns (domain_metadata, notices)
+
+    domain_metadata format:
+    {
+        "example.com": {
+            "category": "adult",
+            "source": "Adult-content protection list",
+            "source_url": "https://..."
+        }
+    }
+    """
+    notices = []
+    domain_metadata: dict[str, dict] = {}
+
+    blocklists = load_blocklist_sources()
+    whitelist = load_whitelist_entries()
+
+    enabled_sources = [b for b in blocklists if b.get("enabled")]
+    enabled_whitelist = {
+        w.get("domain", "").strip().lower()
+        for w in whitelist
+        if w.get("enabled") and w.get("domain")
+    }
+
+    print(f"[DEBUG] Enabled blocklists: {len(enabled_sources)}")
+    print(f"[DEBUG] Enabled whitelist entries: {len(enabled_whitelist)}")
+
+    for entry in enabled_sources:
+        source = entry.get("source", "").strip()
+        if not source:
+            continue
+
+        print(f"[DEBUG] Downloading: {source}")
+        text = download_blocklist(source)
+
+        if text is None:
+            print(f"[DEBUG] Failed download: {source}")
+            notices.append(f"Failed to download: {source}")
+            continue
+
+        print(f"[DEBUG] Downloaded {len(text)} characters from {source}")
+        domains = extract_domains_from_text(text)
+        print(f"[DEBUG] Extracted {len(domains)} domains from {source}")
+
+        category, source_label = classify_source_url(source)
+
+        for domain in domains:
+            if domain in enabled_whitelist:
+                continue
+
+            if domain not in domain_metadata:
+                domain_metadata[domain] = {
+                    "category": category,
+                    "source": source_label,
+                    "source_url": source,
+                }
+            else:
+                existing_category = domain_metadata[domain].get("category", "general")
+                if should_replace_category(existing_category, category):
+                    domain_metadata[domain] = {
+                        "category": category,
+                        "source": source_label,
+                        "source_url": source,
+                    }
+
+        notices.append(f"Loaded {len(domains)} domains from {source}")
+
+    if enabled_whitelist:
+        notices.append(f"Applied {len(enabled_whitelist)} whitelist overrides")
+
+    print(f"[DEBUG] Final blocked domains: {len(domain_metadata)}")
+    return domain_metadata, notices
+
+    
 def build_effective_blocked_domains() -> tuple[set[str], list[str]]:
     """
     Build the final blocked domain set from enabled blocklists,
@@ -408,12 +533,12 @@ def apply_blocklist_configuration() -> dict:
     Returns a summary dict.
     """
     try:
-        domains, notices = build_effective_blocked_domains()
+        domain_metadata, notices = build_effective_blocked_domain_metadata()
+        domains = set(domain_metadata.keys())
 
         mode = load_system_mode()
 
-        save_active_blocked_domains(domains)
-
+        save_active_blocked_domains(domain_metadata)
         output_file = write_filtering_blocklist(domains)
 
         failed_sources = [n for n in notices if n.startswith("Failed to download:")]
