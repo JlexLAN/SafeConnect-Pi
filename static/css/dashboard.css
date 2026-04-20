@@ -562,80 +562,62 @@ h2 {
   position: relative;
 }
 
-.tooltip-box {
-  position: absolute;
-  bottom: 125%;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: 260px;
-  padding: 8px 10px;
-  font-size: 12px;
-  background: rgba(40, 40, 40, 0.95);
-  color: #fff;
-  border-radius: 6px;
-  white-space: normal;
-  text-align: center;
-  z-index: 10;
-  display: none;
-}
-
-.info-badge:hover .tooltip-box{
-  filter: brightness(1.1);
-  display: block;
-}
-
-.tooltip {
+.info-badge {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--accent);
+  color: white;
+  cursor: help;
+  user-select: none;
 }
 
-.tooltip-text {
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-
+.tooltip-box {
+  display: none;
   position: absolute;
-  bottom: 125%;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 50%;
+  right: 140%;
+  transform: translateY(-50%);
 
-  min-width: 220px;
-  max-width: 280px;
-
+  width: 240px;
+  max-width: 240px;
   padding: 8px 10px;
+
+  background: rgba(40, 40, 40, 0.96);
+  color: #fff;
   border-radius: 6px;
 
   font-size: 12px;
   line-height: 1.4;
-
-  background: #2b2b2b;
-  color: #fff;
-
   text-align: left;
   white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
 
-  z-index: 10;
-
+  z-index: 50;
   box-shadow: 0 2px 6px rgba(0,0,0,0.2);
 }
 
-/* Arrow */
-.tooltip-text::after {
+.tooltip-box::after {
   content: "";
   position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 50%;
+  left: 100%;
+  transform: translateY(-50%);
 
   border-width: 5px;
   border-style: solid;
-  border-color: #2b2b2b transparent transparent transparent;
+  border-color: transparent transparent transparent rgba(40, 40, 40, 0.96);
 }
 
-/* Show on hover */
-.tooltip:hover .tooltip-text {
-  visibility: visible;
-  opacity: 1;
+.info-badge:hover .tooltip-box {
+  display: block;
 }
 
 
