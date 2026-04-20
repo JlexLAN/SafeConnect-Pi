@@ -494,7 +494,7 @@ def top_domains():
     ).fetchall()
     
     filtered_rows = [r for r in rows if not is_noise_domain(r["domain"])]
-    filtered_rows = filtered_rows[:10]
+    filtered_rows = filtered_rows[:15]
 
     data = [{"domain": r["domain"], "hits": r["hits"]} for r in filtered_rows]
     return jsonify(data)
