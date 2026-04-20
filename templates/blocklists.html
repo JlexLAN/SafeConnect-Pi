@@ -10,27 +10,43 @@
 <body>
   <div class="page page-blocklists">
     <!-- HEADER BAR -->
-    <header class="topbar box">
-      <div class="brand">SafeConnect-<span class="brand-accent">Pi</span></div>
+  <header class="topbar box">
+    <div class="brand">SafeConnect-<span class="brand-accent">Pi</span></div>
 
-      <nav class="title-nav" aria-label="Primary navigation">
-        <a href="{{ url_for('dashboard') }}" class="nav-link">
-          Local DNS Protection Dashboard
-        </a>
-        <a href="{{ url_for('blocklists_page') }}" class="nav-link nav-link-active">
-          Manage Blocklists
-        </a>
-      </nav>
+    <nav class="title-nav" aria-label="Primary navigation">
+      <a href="{{ url_for('dashboard') }}" class="nav-link">
+        Dashboard
+      </a>
+      <a href="{{ url_for('blocklists_page') }}" class="nav-link nav-link-active">
+        Manage Blocklists
+      </a>
+    </nav>
 
-      <div class="mode">
-        <label for="modeSelect">Mode:</label>
-        <select id="modeSelect" disabled>
-          <option selected>DNS Filtering</option>
-        </select>
-      </div>
+    <div class="header-status" aria-label="System status indicators">
+      <span class="header-status-item">
+        <strong>Blocking:</strong>
+        <span class="header-status-value ok" id="blockedStatus">Enabled</span>
+      </span>
+      <span class="header-status-item">
+        <strong>DNS:</strong>
+        <span class="header-status-value ok" id="dnsStatus">OK</span>
+      </span>
+    </div>
 
-      <div class="refresh">Last refresh: <span id="lastRefresh">--</span></div>
-    </header>
+    <div class="mode">
+      <label for="modeSelect" class="mode-label">Mode:</label>
+      <select id="modeSelect" class="mode-select" aria-label="System mode">
+        <option value="filtering">Filtering</option>
+        <option value="monitoring">Monitoring</option>
+      </select>
+    </div>
+
+    <div class="refresh">Refresh: <span id="lastRefresh">--</span></div>
+
+    <div class="header-auth">
+      <a href="{{ url_for('logout') }}" class="logout-link">Log out</a>
+    </div>
+  </header>
 
     <section class="flash-slot" aria-label="System feedback">
       {% with messages = get_flashed_messages(with_categories=true) %}
@@ -188,5 +204,6 @@
     </footer>
   </div>
   <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/header.js') }}" defer></script>
 </body>
 </html>
