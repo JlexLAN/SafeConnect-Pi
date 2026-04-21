@@ -18,8 +18,18 @@ logs/*.log
 !logs/.gitkeep
 *.log
 *.pid
+data/*.json
+data/safesearch_state.json
 
+# Allow specific baseline files if needed
+!data/.gitkeep
 
+# Blocklist state
+blocklists/sources.json
+blocklists/whitelist.json
+
+# Generated configs
+blocklists/generated/
 
 # Dashboard cache
 dashboard/static/generated/
@@ -54,6 +64,7 @@ dashboard_local.html
 blocklists_local.html
 templates/login_local.html
 data/deployment_status.json
+
 
 #Blocklists
 blocklists/*.conf
