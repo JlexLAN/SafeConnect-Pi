@@ -242,6 +242,15 @@ def write_safesearch_config() -> Path:
     GENERATED_SAFESEARCH_PATH.write_text(content, encoding="utf-8")
     return GENERATED_SAFESEARCH_PATH
 
+def save_safesearch_state(state: dict) -> None:
+    """Save SafeSearch state to local JSON config."""
+    SAFESEARCH_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    state["updated_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+    with SAFESEARCH_STATE_PATH.open("w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2)
+
 
 def save_active_blocked_domains(domain_metadata: dict[str, dict]):
     """Save the final effective blocked domain metadata for later monitoring comparisons."""

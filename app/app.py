@@ -15,7 +15,9 @@ from blocklist_manager import (
     apply_blocklist_configuration,
     write_deployment_status,
     read_deployment_status,
-    deploy_current_mode_configuration, 
+    deploy_current_mode_configuration,
+    load_safesearch_state,
+    save_safesearch_state 
 )
 import sqlite3
 import json
