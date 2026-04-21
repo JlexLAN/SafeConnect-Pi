@@ -187,6 +187,8 @@
           </div>
         </section>
 
+        <!--- SafeSearch Panel and information --->
+
         <aside class="controls-column">
           <section class="box safesearch-panel" aria-labelledby="safesearchTitle">
             <h2 id="safesearchTitle">SafeSearch</h2>
@@ -210,7 +212,10 @@
 
             <form method="post" action="{{ url_for('safesearch_toggle') }}" class="safesearch-form">
               <input type="hidden" name="enabled" value="{{ 'false' if safesearch_state.enabled else 'true' }}">
-              <button type="submit" class="action-btn" id="safesearchToggleBtn">
+              <button 
+                type="submit"
+                class="action-btn safesearch-toggle-btn {{ 'safesearch-toggle-disable' if safesearch_state.enabled else 'safesearch-toggle-enable' }}" 
+                id="safesearchToggleBtn">
                 {{ "Disable SafeSearch" if safesearch_state.enabled else "Enable SafeSearch" }}
               </button>
             </form>

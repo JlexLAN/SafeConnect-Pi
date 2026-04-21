@@ -1095,6 +1095,38 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   margin: 0;
 }
 
+.safesearch-toggle-btn {
+  font-weight: 700;
+}
+
+.safesearch-toggle-enable {
+  background: #eaf4e8;
+  border-color: #b9d7b8;
+  color: #1f5f2c;
+}
+
+.safesearch-toggle-enable:hover {
+  background: #deeedb;
+}
+
+.safesearch-toggle-disable {
+  background: #f8dede;
+  border-color: #d9a3a3;
+  color: #7a1f1f;
+}
+
+.safesearch-toggle-disable:hover {
+  background: #f1d2d2;
+}
+
+.safesearch-toggle-btn:disabled {
+  opacity: 1;
+  cursor: default;
+  background: #ececec;
+  border-color: var(--border);
+  color: #555;
+}
+
  
 
 /* RESPONSIVE: tablet/laptop */
