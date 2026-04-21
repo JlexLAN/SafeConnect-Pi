@@ -128,73 +128,114 @@
       </section>
 
       <!-- WHITELIST PANEL -->
-      <section class="box whitelist-panel" aria-labelledby="whitelistTitle">
-        <h2 id="whitelistTitle">Whitelist</h2>
+      <div class="lower-management-row">
+        <section class="box whitelist-panel" aria-labelledby="whitelistTitle">
+          <h2 id="whitelistTitle">Whitelist</h2>
 
-        <div class="tableWrap whitelist-table-wrap">
-          <table aria-label="Whitelisted domains" class="whitelist-table">
-            <thead>
-              <tr>
-                <th class="col-domain">Domain</th>
-                <th class="col-toggle">Enable / Disable</th>
-                <th class="col-remove">Remove</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% if whitelist %}
-                {% for item in whitelist %}
+          <div class="tableWrap whitelist-table-wrap">
+            <table aria-label="Whitelisted domains" class="whitelist-table">
+              <thead>
                 <tr>
-                  <td class="col-domain">{{ item.domain }}</td>
-                  <td class="col-toggle">
-                    <form method="post" action="{{ url_for('whitelist_toggle') }}" class="toggle-form">
-                      <input type="hidden" name="entry_id" value="{{ item.id }}">
-                      {% if item.enabled %}
-                        <button type="submit" class="status-pill status-enabled toggle-pill">Enabled</button>
-                      {% else %}
-                        <button type="submit" class="status-pill status-disabled toggle-pill">Disabled</button>
-                      {% endif %}
-                    </form>
-                  </td>
-                  <td class="col-remove">
-                    <form method="post" action="{{ url_for('whitelist_remove') }}">
-                      <input type="hidden" name="entry_id" value="{{ item.id }}">
-                      <button type="submit" class="remove-btn" title="Remove">🗑️</button>
-                    </form>
-                  </td>
+                  <th class="col-domain">Domain</th>
+                  <th class="col-toggle">Enable / Disable</th>
+                  <th class="col-remove">Remove</th>
                 </tr>
-                {% endfor %}
-              {% else %}
-                <tr>
-                  <td class="muted" colspan="3">No whitelisted domains configured.</td>
-                </tr>
-              {% endif %}
-            </tbody>
-          </table>
-            
-        </div>
+              </thead>
+              <tbody>
+                {% if whitelist %}
+                  {% for item in whitelist %}
+                  <tr>
+                    <td class="col-domain">{{ item.domain }}</td>
+                    <td class="col-toggle">
+                      <form method="post" action="{{ url_for('whitelist_toggle') }}" class="toggle-form">
+                        <input type="hidden" name="entry_id" value="{{ item.id }}">
+                        {% if item.enabled %}
+                          <button type="submit" class="status-pill status-enabled toggle-pill">Enabled</button>
+                        {% else %}
+                          <button type="submit" class="status-pill status-disabled toggle-pill">Disabled</button>
+                        {% endif %}
+                      </form>
+                    </td>
+                    <td class="col-remove">
+                      <form method="post" action="{{ url_for('whitelist_remove') }}">
+                        <input type="hidden" name="entry_id" value="{{ item.id }}">
+                        <button type="submit" class="remove-btn" title="Remove">🗑️</button>
+                      </form>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                {% else %}
+                  <tr>
+                    <td class="muted" colspan="3">No whitelisted domains configured.</td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
 
-        <div class="panel-actions panel-actions-form">
-          <form method="post" action="{{ url_for('whitelist_add') }}" class="add-entry-form">
-            <input
-              type="text"
-              name="domain"
-              class="entry-input"
-              placeholder="Enter domain to allow (e.g. bbc.com)"
-              required
-            >
-            <button type="submit" class="action-btn">Add Domain</button>
-          </form>
-        </div>
-      </section>
-    </main>
+          <div class="panel-actions panel-actions-form">
+            <form method="post" action="{{ url_for('whitelist_add') }}" class="add-entry-form">
+              <input
+                type="text"
+                name="domain"
+                class="entry-input"
+                placeholder="Enter domain to allow (e.g. bbc.com)"
+                required
+              >
+              <button type="submit" class="action-btn">Add Domain</button>
+            </form>
+          </div>
+        </section>
 
-    <div class="page-actions-global">
-      <form method="post" action="{{ url_for('blocklists_apply') }}">
-        <button type="submit" class="action-btn action-btn-primary">
-          Apply / Update Configuration
-        </button>
-      </form>
-    </div>
+        <aside class="controls-column">
+          <section class="box safesearch-panel" aria-labelledby="safesearchTitle">
+            <h2 id="safesearchTitle">SafeSearch</h2>
+
+            <div class="safesearch-body">
+              <div class="safesearch-row">
+                <span class="label">Status</span>
+                <span class="value">{{ "Enabled" if safesearch_state.enabled else "Disabled" }}</span>
+              </div>
+              <div class="safesearch-row">
+                <span class="label">Coverage</span>
+                <span class="value">Google + YouTube</span>
+              </div>
+              <div class="safesearch-row">
+                <span class="label">Level</span>
+                <span class="value">Moderate</span>
+              </div>
+            </div>
+
+            <form method="post" action="{{ url_for('safesearch_toggle') }}" class="safesearch-form">
+              <input type="hidden" name="enabled" value="{{ 'false' if safesearch_state.enabled else 'true' }}">
+              <button type="submit" class="action-btn">
+                {{ "Disable SafeSearch" if safesearch_state.enabled else "Enable SafeSearch" }}
+              </button>
+            </form>
+          </section>
+
+          <div class="page-actions-global">
+            <form method="post" action="{{ url_for('blocklists_apply') }}" class="apply-config-form">
+              <button type="submit" class="action-btn action-btn-primary">
+                Apply / Update Configuration
+              </button>
+            </form>
+          </div>
+
+          <section class="box safesearch-note-panel" aria-labelledby="safesearchNoteTitle">
+            <h2 id="safesearchNoteTitle">SafeSearch Information</h2>
+
+            <div class="safesearch-note-body">
+              <p>
+                Forces safer results on supported services without blocking access.
+              </p>
+              <p>
+                Works independently of Filtering and Monitoring modes.
+              </p>
+            </div>
+          </section>
+        </aside>
+      </div>
 
     <!-- FOOTER BAR -->
     <footer class="footer box">
@@ -205,5 +246,20 @@
   </div>
   <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/header.js') }}" defer></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const messages = document.querySelectorAll(".flash-message");
+
+      if (!messages.length) return;
+
+      setTimeout(() => {
+        messages.forEach((msg) => msg.classList.add("fade-out"));
+      }, 10000);
+
+      setTimeout(() => {
+        messages.forEach((msg) => msg.remove());
+      }, 10450);
+    });
+  </script>
 </body>
 </html>

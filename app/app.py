@@ -480,6 +480,28 @@ def update_system_mode():
         "message": f"Mode changed to {mode} and applied successfully"
     })
 
+@app.route("/safesearch/toggle", methods=["POST"])
+@login_required
+def safesearch_toggle():
+    enabled = request.form.get("enabled") == "true"
+
+    state = load_safesearch_state()
+    state["enabled"] = enabled
+    save_safesearch_state(state)
+
+    deployment_result = deploy_current_mode_configuration()
+
+    if not deployment_result.get("success"):
+        flash(
+            f"SafeSearch setting updated, but deployment failed: {deployment_result.get('message')}",
+            "warning"
+        )
+    else:
+        status_text = "enabled" if enabled else "disabled"
+        flash(f"SafeSearch {status_text} successfully.", "success")
+
+    return redirect(url_for("blocklists_page"))
+
 
 @app.route("/top-domains")
 @login_required
@@ -569,7 +591,15 @@ def blocklists_page():
     blocklists = load_blocklist_sources()
     whitelist = load_whitelist_entries()
     deployment_status = read_deployment_status()
-    return render_template("blocklists.html", blocklists=blocklists, whitelist=whitelist, deployment_status=deployment_status)
+    safesearch_state = load_safesearch_state()
+    
+    return render_template(
+        "blocklists.html", 
+        blocklists=blocklists,
+        whitelist=whitelist, 
+        deployment_status=deployment_status,
+        safesearch_state=safesearch_state
+    )
 
 @app.route("/blocklist/toggle", methods=["POST"])
 @login_required
