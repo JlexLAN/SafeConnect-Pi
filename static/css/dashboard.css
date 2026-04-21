@@ -197,6 +197,16 @@ html, body {
   background: #f5eddc;
 }
 
+.status-text-enabled {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.status-text-disabled {
+  color: var(--bad);
+  font-weight: 700;
+}
+
 .badge {
   display: inline-block;
   min-width: 78px;
@@ -860,6 +870,14 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
 .action-btn-primary {
   min-width: 220px;
+  font-weight: 700;
+  background: #e7edf7;
+  border: 1px solid #8ea4c4;
+  color: #183d73;
+}
+
+.action-btn-primary:hover {
+  background: #dbe6f4;
 }
 
 .blocklists-layout {
@@ -1004,6 +1022,13 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   background: #f8dede;
   border-color: #d9a3a3;
 }
+
+.flash-info {
+  color: #2f4f6f;
+  background: #dde8f3;
+  border-color: #b7cadc;
+}
+
 
 
 .apply-config-form {

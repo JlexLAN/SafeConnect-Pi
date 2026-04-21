@@ -194,7 +194,9 @@
             <div class="safesearch-body">
               <div class="safesearch-row">
                 <span class="label">Status</span>
-                <span class="value">{{ "Enabled" if safesearch_state.enabled else "Disabled" }}</span>
+                <span class="value {{ 'status-text-enabled' if safesearch_state.enabled else 'status-text-disabled' }}">
+                  {{ "Enabled" if safesearch_state.enabled else "Disabled" }}
+                </span>
               </div>
               <div class="safesearch-row">
                 <span class="label">Coverage</span>
@@ -208,7 +210,7 @@
 
             <form method="post" action="{{ url_for('safesearch_toggle') }}" class="safesearch-form">
               <input type="hidden" name="enabled" value="{{ 'false' if safesearch_state.enabled else 'true' }}">
-              <button type="submit" class="action-btn">
+              <button type="submit" class="action-btn" id="safesearchToggleBtn">
                 {{ "Disable SafeSearch" if safesearch_state.enabled else "Enable SafeSearch" }}
               </button>
             </form>
@@ -250,6 +252,30 @@
     document.addEventListener("DOMContentLoaded", function () {
       const messages = document.querySelectorAll(".flash-message");
 
+      if (!messages.length) return;
+
+      setTimeout(() => {
+        messages.forEach((msg) => msg.classList.add("fade-out"));
+      }, 10000);
+
+      setTimeout(() => {
+        messages.forEach((msg) => msg.remove());
+      }, 10450);
+    });
+  </script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const safeSearchForm = document.querySelector(".safesearch-form");
+      const safeSearchBtn = document.getElementById("safesearchToggleBtn");
+
+      if (safeSearchForm && safeSearchBtn) {
+        safeSearchForm.addEventListener("submit", function () {
+          safeSearchBtn.disabled = true;
+          safeSearchBtn.textContent = "Updating...";
+        });
+      }
+
+      const messages = document.querySelectorAll(".flash-message");
       if (!messages.length) return;
 
       setTimeout(() => {

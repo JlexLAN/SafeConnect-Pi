@@ -497,8 +497,10 @@ def safesearch_toggle():
             "warning"
         )
     else:
-        status_text = "enabled" if enabled else "disabled"
-        flash(f"SafeSearch {status_text} successfully.", "success")
+        if enabled:
+            flash("SafeSearch enabled successfully.", "success")
+        else:
+            flash("SafeSearch disabled successfully.", "info")
 
     return redirect(url_for("blocklists_page"))
 
