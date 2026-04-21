@@ -22,6 +22,11 @@ SYSTEM_MODE_PATH = BASE_DIR / "data" / "system_mode.json"
 DEFAULT_SYSTEM_MODE = "filtering"
 VALID_SYSTEM_MODES = {"filtering", "monitoring"}
 
+SAFESEARCH_STATE_PATH = BASE_DIR / "data" / "safesearch_state.json"
+GENERATED_SAFESEARCH_PATH = GENERATED_DIR / "safeconnect_safesearch.conf"
+LIVE_DNSMASQ_SAFESEARCH_PATH = Path("/etc/dnsmasq.d/safeconnect_safesearch.conf")
+YOUTUBE_SAFESEARCH_LEVELS = {"moderate", "strict"}
+
 
 
 
@@ -75,6 +80,77 @@ def load_system_mode() -> str:
 
     return DEFAULT_SYSTEM_MODE
 
+def load_safesearch_state() -> dict:
+    """Load SafeSearch state from local JSON config."""
+    default_state = {
+        "enabled": False,
+        "google": {"enabled": True},
+        "youtube": {"enabled": True, "level": "moderate"},
+        "updated_at": None,
+    }
+
+    if not SAFESEARCH_STATE_PATH.exists():
+        return default_state
+
+    try:
+        with SAFESEARCH_STATE_PATH.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        if not isinstance(data, dict):
+            return default_state
+
+        enabled = bool(data.get("enabled", False))
+
+        google = data.get("google", {})
+        if not isinstance(google, dict):
+            google = {}
+
+        youtube = data.get("youtube", {})
+        if not isinstance(youtube, dict):
+            youtube = {}
+
+        youtube_level = str(youtube.get("level", "moderate")).strip().lower()
+        if youtube_level not in YOUTUBE_SAFESEARCH_LEVELS:
+            youtube_level = "moderate"
+
+        return {
+            "enabled": enabled,
+            "google": {
+                "enabled": bool(google.get("enabled", True))
+            },
+            "youtube": {
+                "enabled": bool(youtube.get("enabled", True)),
+                "level": youtube_level
+            },
+            "updated_at": data.get("updated_at"),
+        }
+
+    except (OSError, json.JSONDecodeError):
+        return default_state
+    
+def resolve_target_ips(hostname: str) -> list[str]:
+    """Resolve A records for a hostname using dig."""
+    try:
+        result = subprocess.run(
+            ["dig", "+short", hostname],
+            check=False,
+            capture_output=True,
+            text=True
+        )
+
+        if result.returncode != 0:
+            return []
+
+        ips = []
+        for line in result.stdout.splitlines():
+            ip = line.strip()
+            if ip and re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", ip):
+                ips.append(ip)
+
+        return sorted(set(ips))
+    except Exception:
+        return []
+
 def write_filtering_blocklist(domains: set[str]) -> Path:
     """Write the prepared filtering dnsmasq config file."""
     ensure_generated_dir()
@@ -93,6 +169,78 @@ def generate_monitoring_dnsmasq_config() -> str:
         "",
     ]
     return "\n".join(lines)
+
+def generate_safesearch_dnsmasq_config(state: dict) -> str:
+    """Generate dnsmasq config for SafeSearch enforcement."""
+    lines = [
+        "# SafeConnect-Pi generated SafeSearch policy",
+        f"# Generated: {datetime.now().strftime('%d-%m-%Y %H:%M:%S')}",
+    ]
+
+    if not state.get("enabled", False):
+        lines.extend([
+            "# SafeSearch: disabled",
+            "",
+        ])
+        return "\n".join(lines)
+
+    google_enabled = state.get("google", {}).get("enabled", True)
+    youtube_enabled = state.get("youtube", {}).get("enabled", True)
+    youtube_level = state.get("youtube", {}).get("level", "moderate")
+
+    lines.append("# SafeSearch: enabled")
+    lines.append("")
+
+    if google_enabled:
+        google_ips = resolve_target_ips("forcesafesearch.google.com")
+        lines.append("# --- Google SafeSearch ---")
+        if google_ips:
+            for domain in (
+                "www.google.com", 
+                "google.com",
+                "google.es",
+                "www.google.es",
+            ):
+                for ip in google_ips:
+                    lines.append(f"address=/{domain}/{ip}")
+        else:
+            lines.append("# Warning: could not resolve forcesafesearch.google.com")
+        lines.append("")
+
+    if youtube_enabled:
+        youtube_target = (
+            "restrict.youtube.com"
+            if youtube_level == "strict"
+            else "restrictmoderate.youtube.com"
+        )
+        youtube_ips = resolve_target_ips(youtube_target)
+
+        youtube_domains = (
+            "www.youtube.com",
+            "m.youtube.com",
+            "youtubei.googleapis.com",
+            "youtube.googleapis.com",
+            "www.youtube-nocookie.com",
+        )
+
+        lines.append(f"# --- YouTube Restricted Mode ({youtube_level}) ---")
+        if youtube_ips:
+            for domain in youtube_domains:
+                for ip in youtube_ips:
+                    lines.append(f"address=/{domain}/{ip}")
+        else:
+            lines.append(f"# Warning: could not resolve {youtube_target}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+def write_safesearch_config() -> Path:
+    """Write the prepared SafeSearch dnsmasq config file."""
+    ensure_generated_dir()
+    state = load_safesearch_state()
+    content = generate_safesearch_dnsmasq_config(state)
+    GENERATED_SAFESEARCH_PATH.write_text(content, encoding="utf-8")
+    return GENERATED_SAFESEARCH_PATH
 
 
 def save_active_blocked_domains(domain_metadata: dict[str, dict]):
@@ -569,21 +717,9 @@ def apply_blocklist_configuration() -> dict:
             "error": str(exc),
         }
 
-def deploy_blocklist_to_dnsmasq():
-    if not GENERATED_BLOCKLIST_PATH.exists():
-        return {
-            "success": False,
-            "message": "Generated blocklist file was not found."
-        }
-
+def validate_and_restart_dnsmasq() -> dict:
+    """Validate dnsmasq configuration and restart the service."""
     try:
-        subprocess.run(
-            ["sudo", "cp", str(GENERATED_BLOCKLIST_PATH), str(LIVE_DNSMASQ_BLOCKLIST_PATH)],
-            check=True,
-            capture_output=True,
-            text=True
-        )
-
         test_result = subprocess.run(
             ["sudo", "dnsmasq", "--test"],
             check=False,
@@ -620,6 +756,61 @@ def deploy_blocklist_to_dnsmasq():
             "success": False,
             "message": f"Deployment error: {exc}"
         }
+    
+def deploy_safesearch_to_dnsmasq() -> dict:
+    """Copy the prepared SafeSearch config into the live dnsmasq include path."""
+    if not GENERATED_SAFESEARCH_PATH.exists():
+        return {
+            "success": False,
+            "message": "Generated SafeSearch file was not found."
+        }
+
+    try:
+        subprocess.run(
+            ["sudo", "cp", str(GENERATED_SAFESEARCH_PATH), str(LIVE_DNSMASQ_SAFESEARCH_PATH)],
+            check=True,
+            capture_output=True,
+            text=True
+        )
+
+        return {
+            "success": True,
+            "message": "SafeSearch config copied successfully."
+        }
+
+    except Exception as exc:
+        return {
+            "success": False,
+            "message": f"SafeSearch deployment error: {exc}"
+        }
+
+def deploy_blocklist_to_dnsmasq() -> dict:
+    """Copy the prepared blocklist config into the live dnsmasq include path."""
+    if not GENERATED_BLOCKLIST_PATH.exists():
+        return {
+            "success": False,
+            "message": "Generated blocklist file was not found."
+        }
+
+    try:
+        subprocess.run(
+            ["sudo", "cp", str(GENERATED_BLOCKLIST_PATH), str(LIVE_DNSMASQ_BLOCKLIST_PATH)],
+            check=True,
+            capture_output=True,
+            text=True
+        )
+
+        return {
+            "success": True,
+            "message": "Blocklist config copied successfully."
+        }
+
+    except Exception as exc:
+        return {
+            "success": False,
+            "message": f"Blocklist deployment error: {exc}"
+        }
+
     
 def write_deployment_status(status, domain_count=0, message=""):
     """
@@ -668,21 +859,18 @@ def read_deployment_status():
     
 def deploy_current_mode_configuration():
     """
-    Deploy the correct dnsmasq blocklist according to the current system mode.
-    Filtering mode uses pre-built filtering config.
-    Monitoring mode uses no-op config.
+    Deploy the correct dnsmasq blocklist according to the current system mode,
+    plus the current SafeSearch policy.
     """
     ensure_generated_dir()
 
     mode = load_system_mode()
 
     if mode == "monitoring":
-        # Fast: write empty/no-op config
         content = generate_monitoring_dnsmasq_config()
         GENERATED_BLOCKLIST_PATH.write_text(content, encoding="utf-8")
 
     elif mode == "filtering":
-        # Fast: reuse pre-built config
         if not FILTERING_CONFIG_PATH.exists():
             return {
                 "success": False,
@@ -700,5 +888,14 @@ def deploy_current_mode_configuration():
             "message": f"Unknown mode: {mode}"
         }
 
-    # Only restart dnsmasq — nothing else
-    return deploy_blocklist_to_dnsmasq()
+    write_safesearch_config()
+
+    blocklist_result = deploy_blocklist_to_dnsmasq()
+    if not blocklist_result.get("success"):
+        return blocklist_result
+
+    safesearch_result = deploy_safesearch_to_dnsmasq()
+    if not safesearch_result.get("success"):
+        return safesearch_result
+
+    return validate_and_restart_dnsmasq()
