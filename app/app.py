@@ -22,6 +22,7 @@ from blocklist_manager import (
 import sqlite3
 import json
 import os
+import copy
 from datetime import datetime, timedelta, timezone
 import socket
 
@@ -485,15 +486,18 @@ def update_system_mode():
 def safesearch_toggle():
     enabled = request.form.get("enabled") == "true"
 
-    state = load_safesearch_state()
-    state["enabled"] = enabled
-    save_safesearch_state(state)
+    previous_state = load_safesearch_state()
+    new_state = copy.deepcopy(previous_state)
+    new_state["enabled"] = enabled
+
+    save_safesearch_state(new_state)
 
     deployment_result = deploy_current_mode_configuration()
 
     if not deployment_result.get("success"):
+        save_safesearch_state(previous_state)
         flash(
-            f"SafeSearch setting updated, but deployment failed: {deployment_result.get('message')}",
+            f"SafeSearch update failed. Previous setting restored: {deployment_result.get('message')}",
             "warning"
         )
     else:
