@@ -248,6 +248,16 @@ def main():
     current_line_number = 0
 
     try:
+        with LOG_PATH.open("r", encoding="utf-8", errors="replace") as f:
+            total_lines = sum(1 for _ in f)
+    except OSError:
+        total_lines = 0
+
+    if total_lines < last_processed_line:
+        print("[*] Log appears to have been rotated/truncated. Resetting parser state.")
+        last_processed_line = 0
+
+    try:
         conn = sqlite3.connect(DB_PATH)
     except sqlite3.Error as e:
         print("Could not open database:", DB_PATH)
