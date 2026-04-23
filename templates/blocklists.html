@@ -72,25 +72,27 @@
             <span class="deployment-status-time">
               {{ deployment_status.last_applied_formatted or "--" }}
             </span>
-            <span class="deployment-status-badge
-              {% if deployment_status.status == 'success' %}status-recent
-              {% elif deployment_status.status == 'warning' %}status-warning
-              {% elif deployment_status.status == 'failed' %}status-failed
-              {% else %}status-unknown{% endif %}">
-              {% if deployment_status.status == 'success' %}
-                Updated recently
-              {% elif deployment_status.status == 'warning' %}
-                <span class="action-tooltip-trigger">
+            <span class="action-tooltip-trigger">
+              <span class="deployment-status-badge
+                {% if deployment_status.status == 'success' %}status-recent
+                {% elif deployment_status.status == 'warning' %}status-warning
+                {% elif deployment_status.status == 'failed' %}status-failed
+                {% else %}status-unknown{% endif %}">
+
+                {% if deployment_status.status == 'success' %}
+                  Updated recently
+                {% elif deployment_status.status == 'warning' %}
                   Update warning
-                  <span class="tooltip-box">
-                    Updates are currently scheduled to run daily at 14:30.
-                  </span>
-                </span>
-              {% elif deployment_status.status == 'failed' %}
-                Update failed
-              {% else %}
-                No update data
-              {% endif %}
+                {% elif deployment_status.status == 'failed' %}
+                  Update failed
+                {% else %}
+                  No update data
+                {% endif %}
+              </span>
+
+              <span class="tooltip-box">
+                Updates are currently scheduled to run daily at 14:30.
+              </span>
             </span>
           </div>
 
