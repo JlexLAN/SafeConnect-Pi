@@ -196,6 +196,19 @@ async function loadNotices() {
     const lastUpdate = data.last_update || "--";
     const protectionLists = data.protection_lists || "--";
 
+    let protectionListsHtml = escapeHtml(protectionLists);
+
+    if (protectionLists.includes("|")) {
+      const parts = protectionLists.split("|");
+
+      if (parts.length === 2) {
+        const enabledPart = escapeHtml(parts[0].trim());
+        const domainsPart = escapeHtml(parts[1].trim());
+
+        protectionListsHtml = `${enabledPart} | <span class="domains-highlight">${domainsPart}</span>`;
+      }
+    }
+
     list.innerHTML = `
       <li><span class="label">System Status</span><span class="value">${escapeHtml(systemStatus)}</span></li>
       <li><span class="label">Last Activity Update</span><span class="value">${escapeHtml(lastUpdate)}</span></li>

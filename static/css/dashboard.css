@@ -793,6 +793,11 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   color: #555;
   text-align: right;
 }
+
+.domains-highlight {
+  font-weight: 600;
+}
+
 .muted { color: var(--muted); }
 
 .summary-list {
