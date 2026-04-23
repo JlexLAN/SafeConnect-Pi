@@ -28,5 +28,13 @@
   "services.addons.mozilla.org",
   "firefox-settings-attachments.cdn.mozilla.net",
   "prod.ohttp-gateway.prod.webservices.mozgcp.net",
-  "akamaiedge.net"
+  "akamaiedge.net",
+  "example.org",
+  "ipv4only.arpa",
+  "forcesafesearch.google.com",
+  "restrictmoderate.youtube.com",
+  "canonical-bos01.cdn.snapcraftcontent.com",
+  "cloudflare-dns.com",
+  "cf.1fe6d5bb2-frontier.amazon.es",
+  "dyna.wikimedia.org"
 ]
