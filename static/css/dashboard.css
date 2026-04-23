@@ -794,8 +794,9 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   text-align: right;
 }
 
-.domains-highlight {
-  font-weight: 600;
+.domains-number {
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .muted { color: var(--muted); }

@@ -203,16 +203,25 @@ async function loadNotices() {
 
       if (parts.length === 2) {
         const enabledPart = escapeHtml(parts[0].trim());
-        const domainsPart = escapeHtml(parts[1].trim());
+        const domainsPartRaw = parts[1].trim();
 
-        protectionListsHtml = `${enabledPart} | <span class="domains-highlight">${domainsPart}</span>`;
+        const match = domainsPartRaw.match(/^([\d,]+)\s+(.*)$/);
+
+        if (match) {
+          const numberPart = escapeHtml(match[1]);
+          const textPart = escapeHtml(match[2]);
+
+          protectionListsHtml = `${enabledPart} | <span class="domains-number">${numberPart}</span> ${textPart}`;
+        } else {
+          protectionListsHtml = `${enabledPart} | ${escapeHtml(domainsPartRaw)}`;
+        }
       }
     }
 
     list.innerHTML = `
       <li><span class="label">System Status</span><span class="value">${escapeHtml(systemStatus)}</span></li>
       <li><span class="label">Last Activity Update</span><span class="value">${escapeHtml(lastUpdate)}</span></li>
-      <li><span class="label">Protection Lists</span><span class="value">${escapeHtml(protectionLists)}</span></li>
+      <li><span class="label">Protection Lists</span><span class="value">${protectionListsHtml}</span></li>
     `;
   } catch (err) {
     console.error("Failed to load notices:", err);
