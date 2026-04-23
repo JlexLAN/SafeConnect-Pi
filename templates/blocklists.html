@@ -80,7 +80,12 @@
               {% if deployment_status.status == 'success' %}
                 Updated recently
               {% elif deployment_status.status == 'warning' %}
-                Update warning
+                <span class="action-tooltip-trigger">
+                  Update warning
+                  <span class="tooltip-box">
+                    Updates are currently scheduled to run daily at 14:30.
+                  </span>
+                </span>
               {% elif deployment_status.status == 'failed' %}
                 Update failed
               {% else %}
@@ -111,9 +116,11 @@
                     {% if not item.enabled %}
                       <span class="update-badge update-disabled">Disabled</span>
                     {% elif item.pending_update %}
-                      <span class="update-badge update-pending"
-                            title="This blocklist will be updated when configuration is applied">
+                      <span class="update-badge update-pending action-tooltip-trigger">
                         Pending update
+                        <span class="tooltip-box">
+                          This blocklist is enabled, but its latest updates have not yet been applied.
+                        </span>
                       </span>
                     {% elif deployment_status.status == 'success' %}
                       <span class="update-badge update-success">Updated recently</span>

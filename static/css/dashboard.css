@@ -375,6 +375,15 @@ html, body {
   padding: 6px 8px
 }
 
+.col-update-status .action-tooltip-trigger {
+  position: relative;
+  cursor: help;
+}
+
+.tooltip-box {
+  transition: opacity 0.15s ease;
+}
+
 .update-badge {
   display: inline-block;
   min-width: 110px;
@@ -406,9 +415,11 @@ html, body {
 }
 
 .update-disabled {
-  background-color: #bacee3;
-  color: #72777c;
+  background-color: #f1f3f5;
+  color: #6c757d;
+  border: 1px solid #dcdcdc;
 }
+
 .update-pending {
   background-color: #fff8dc;   /* lighter */
   color: #8a6d00;
@@ -955,7 +966,7 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
   padding-bottom: 6px;
 }
 
@@ -991,12 +1002,19 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   white-space: nowrap;
 }
 
-.deployment-status-strip {
-  gap: 12px;
+.deployment-status-badge .tooltip-box {
+  top: 140%;
+  bottom: auto;
+  right: auto;
+  left: 70%;
+  transform: translateX(-50%);
 }
 
-.deployment-status-time {
-  font-weight: 500;
+.deployment-status-badge .tooltip-box::after {
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-color: rgba(40, 40, 40, 0.96) transparent transparent transparent;
 }
 
 .status-recent {
