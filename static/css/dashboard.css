@@ -350,7 +350,7 @@ html, body {
 
 .blocklists-table th.col-toggle,
 .blocklists-table td.col-toggle {
-  width: 130px;
+  width: 120px;
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
@@ -358,10 +358,51 @@ html, body {
 
 .blocklists-table th.col-remove,
 .blocklists-table td.col-remove {
-  width: 70px;
+  width: 60px;
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
+}
+
+.blocklists-table th.col-update-status,
+.blocklists-table td.col-update-status {
+  width: 150px;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.update-badge {
+  display: inline-block;
+  min-width: 110px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.update-success {
+  color: #1f5f2c;
+  background: #eaf4e8;
+}
+
+.update-warning {
+  color: #7a5a00;
+  background: #fff6d8;
+}
+
+.update-failed {
+  color: #7a1f1f;
+  background: #f8dede;
+}
+
+.update-not-updated {
+  color: #555;
+  background: #ececec;
 }
 
 /* Whitelist table sizing and alignment */

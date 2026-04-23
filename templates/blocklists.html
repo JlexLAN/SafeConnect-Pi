@@ -96,6 +96,7 @@
               <tr>
                 <th class="col-source">Blocklist Source</th>
                 <th class="col-format">Format</th>
+                <th class="col-update-status">Last Update Status</th>
                 <th class="col-toggle">Enable / Disable</th>
                 <th class="col-remove">Remove</th>
               </tr>
@@ -106,6 +107,19 @@
                 <tr>
                   <td class="col-source">{{ item.source }}</td>
                   <td class="col-format">{{ item.format }}</td>
+                    <td class="col-update-status">
+                      {% if not item.enabled %}
+                        <span class="update-badge update-not-updated">Not updated</span>
+                      {% elif deployment_status.status == 'success' %}
+                        <span class="update-badge update-success">Updated recently</span>
+                      {% elif deployment_status.status == 'warning' %}
+                        <span class="update-badge update-warning">Update warning</span>
+                      {% elif deployment_status.status == 'failed' %}
+                        <span class="update-badge update-failed">Update failed</span>
+                      {% else %}
+                        <span class="update-badge update-not-updated">Not updated</span>
+                      {% endif %}
+                    </td>
                   <td class="col-toggle">
                     <form method="post" action="{{ url_for('blocklist_toggle') }}" class="toggle-form">
                       <input type="hidden" name="source" value="{{ item.source }}">
@@ -127,7 +141,7 @@
                 {% endfor %}
               {% else %}
                 <tr>
-                  <td class="muted" colspan="4">No blocklist entries configured.</td>
+                  <td class="muted" colspan="5">No blocklist entries configured.</td>
                 </tr>
               {% endif %}
             </tbody>
