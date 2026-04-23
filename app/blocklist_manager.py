@@ -348,6 +348,15 @@ def save_blocklist_sources(entries: list) -> None:
     with SOURCES_FILE.open("w", encoding="utf-8") as f:
         json.dump(entries, f, indent=2)
 
+def clear_blocklist_pending_updates() -> None:
+    """Clear pending_update flags after a successful configuration apply."""
+    entries = load_blocklist_sources()
+
+    for entry in entries:
+        entry["pending_update"] = False
+
+    save_blocklist_sources(entries)
+
 def load_whitelist_entries() -> list:
     """Load whitelist entries from JSON file."""
     whitelist_file = BLOCKLIST_DIR / "whitelist.json"

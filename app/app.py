@@ -17,7 +17,8 @@ from blocklist_manager import (
     read_deployment_status,
     deploy_current_mode_configuration,
     load_safesearch_state,
-    save_safesearch_state 
+    save_safesearch_state,
+    clear_blocklist_pending_updates
 )
 import sqlite3
 import json
@@ -697,6 +698,8 @@ def blocklists_apply():
         )
     else:
         # Full success
+        clear_blocklist_pending_updates()
+
         write_deployment_status(
             status="success",
             domain_count=result.get("domain_count", 0),
