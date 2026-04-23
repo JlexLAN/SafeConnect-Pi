@@ -320,9 +320,18 @@ def get_system_notices():
     except Exception:
         blocked_domains = 0
 
+    if latest_event and latest_event["timestamp"]:
+        try:
+            dt = datetime.fromisoformat(latest_event["timestamp"])
+            last_update = dt.strftime("%H:%M:%S • %d %b %Y")
+        except Exception:
+            last_update = latest_event["timestamp"]
+    else:
+        last_update = "--"
+
     return {
         "system_status": system_status,
-        "last_update": latest_event["timestamp"] if latest_event else "--",
+        "last_update": last_update,
         "protection_lists": f"{enabled_count} enabled | {blocked_domains:,} domains blocked"
     }
 
@@ -602,7 +611,18 @@ def reload_noise():
 def blocklists_page():
     blocklists = load_blocklist_sources()
     whitelist = load_whitelist_entries()
-    deployment_status = read_deployment_status()
+    deployment_status = read_deployment_status() or {}
+
+    last_applied = deployment_status.get("last_applied")
+    if last_applied:
+        try:
+            dt = datetime.fromisoformat(last_applied)
+            deployment_status["last_applied_formatted"] = dt.strftime("%H:%M • %d %b %Y")
+        except Exception:
+            deployment_status["last_applied_formatted"] = last_applied
+    else:
+        deployment_status["last_applied_formatted"] = "--"
+
     safesearch_state = load_safesearch_state()
     
     return render_template(

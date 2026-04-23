@@ -67,6 +67,27 @@
       <!-- BLOCKLISTS PANEL -->
       <section class="box blocklists-panel" aria-labelledby="blocklistsTitle">
         <h2 id="blocklistsTitle">Blocklists</h2>
+          <div class="deployment-status-strip">
+            <span class="deployment-status-label">Last Update:</span>
+            <span class="deployment-status-time">
+              {{ deployment_status.last_applied_formatted or "--" }}
+            </span>
+            <span class="deployment-status-badge
+              {% if deployment_status.status == 'success' %}status-recent
+              {% elif deployment_status.status == 'warning' %}status-warning
+              {% elif deployment_status.status == 'failed' %}status-failed
+              {% else %}status-unknown{% endif %}">
+              {% if deployment_status.status == 'success' %}
+                Updated recently
+              {% elif deployment_status.status == 'warning' %}
+                Update warning
+              {% elif deployment_status.status == 'failed' %}
+                Update failed
+              {% else %}
+                No update data
+              {% endif %}
+            </span>
+          </div>
 
         <div class="tableWrap blocklists-table-wrap">
           <table aria-label="Configured blocklists" class="blocklists-table">
@@ -243,7 +264,7 @@
           </section>
         </aside>
       </div>
-
+    </main>
     <!-- FOOTER BAR -->
     <footer class="footer box">
       <span>SafeConnect-Pi</span>

@@ -792,6 +792,11 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 .notices .value {
   color: #555;
   text-align: right;
+  font-weight: 500;
+}
+
+.notices .value .date-part {
+  color: var(--muted);
 }
 
 .domains-number {
@@ -901,6 +906,66 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   min-height: 0;
   overflow: hidden;
   padding-bottom: 6px;
+}
+
+.deployment-status-strip {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px 8px;
+  font-size: 12px;
+  color: var(--text);
+  flex-wrap: wrap;
+}
+
+.deployment-status-label {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.deployment-status-time {
+  color: #555;
+  font-weight: 500;
+}
+
+.deployment-status-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.deployment-status-strip {
+  gap: 12px;
+}
+
+.deployment-status-time {
+  font-weight: 500;
+}
+
+.status-recent {
+  color: #1f5f2c;
+  background: #eaf4e8;
+}
+
+.status-warning {
+  color: #7a5a00;
+  background: #fff6d8;
+}
+
+.status-failed {
+  color: #7a1f1f;
+  background: #f8dede;
+}
+
+.status-unknown {
+  color: #555;
+  background: #ececec;
 }
 
 .whitelist-panel {
