@@ -314,10 +314,16 @@ def get_system_notices():
     else:
         system_status = "Filtering active"
 
+    try:
+        deployment_status = read_deployment_status() or {}
+        blocked_domains = deployment_status.get("domain_count", 0)
+    except Exception:
+        blocked_domains = 0
+
     return {
         "system_status": system_status,
         "last_update": latest_event["timestamp"] if latest_event else "--",
-        "protection_lists": f"{enabled_count} enabled"
+        "protection_lists": f"{enabled_count} enabled | {blocked_domains:,} domains blocked"
     }
 
 NOISE_PATTERNS_PATH = Path("data/noise_patterns.json")
