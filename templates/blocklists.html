@@ -107,22 +107,24 @@
                 <tr>
                   <td class="col-source">{{ item.source }}</td>
                   <td class="col-format">{{ item.format }}</td>
-                    <td class="col-update-status">
-                      {% if item.pending_update %}
-                        <span class="badge status-warning">Pending update</span>
-                      {% elif deployment_status.status == "success" %}
-                      {% if not item.enabled %}
-                        <span class="update-badge update-disabled">Disabled</span>
-                      {% elif deployment_status.status == 'success' %}
-                        <span class="update-badge update-success">Updated recently</span>
-                      {% elif deployment_status.status == 'warning' %}
-                        <span class="update-badge update-warning">Update warning</span>
-                      {% elif deployment_status.status == 'failed' %}
-                        <span class="update-badge update-failed">Update failed</span>
-                      {% else %}
-                        <span class="update-badge update-not-updated">Not updated</span>
-                      {% endif %}
-                    </td>
+                  <td class="col-update-status">
+                    {% if not item.enabled %}
+                      <span class="update-badge update-disabled">Disabled</span>
+                    {% elif item.pending_update %}
+                      <span class="update-badge update-pending"
+                            title="This blocklist will be updated when configuration is applied">
+                        Pending update
+                      </span>
+                    {% elif deployment_status.status == 'success' %}
+                      <span class="update-badge update-success">Updated recently</span>
+                    {% elif deployment_status.status == 'warning' %}
+                      <span class="update-badge update-warning">Update warning</span>
+                    {% elif deployment_status.status == 'failed' %}
+                      <span class="update-badge update-failed">Update failed</span>
+                    {% else %}
+                      <span class="update-badge update-pending">Pending update</span>
+                    {% endif %}
+                  </td>
                   <td class="col-toggle">
                     <form method="post" action="{{ url_for('blocklist_toggle') }}" class="toggle-form">
                       <input type="hidden" name="source" value="{{ item.source }}">

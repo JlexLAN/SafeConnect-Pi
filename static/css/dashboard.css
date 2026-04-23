@@ -193,8 +193,9 @@ html, body {
 }
 
 .status-disabled {
-  color: #8a6d3b;
-  background: #f5eddc;
+  background: #f1f3f5;
+  color: #6c757d;
+  border: 1px solid #dcdcdc;
 }
 
 .status-text-enabled {
@@ -371,6 +372,7 @@ html, body {
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
+  padding: 6px 8px
 }
 
 .update-badge {
@@ -388,23 +390,29 @@ html, body {
 }
 
 .update-success {
-  color: #1f5f2c;
-  background: #eaf4e8;
+  background-color: #e6f4ea;
+  color: #1e7e34;
 }
 
 .update-warning {
-  color: #7a5a00;
-  background: #fff6d8;
+  background-color: #ffe5b4;
+  color: #b26a00;
+  border: 1px solid #e6b800;
 }
 
 .update-failed {
-  color: #7a1f1f;
-  background: #f8dede;
+  background-color: #fdecea;
+  color: #c82333;
 }
 
 .update-disabled {
-  color: #8a6d3b;
-  background: #f5eddc;
+  background-color: #bacee3;
+  color: #72777c;
+}
+.update-pending {
+  background-color: #fff8dc;   /* lighter */
+  color: #8a6d00;
+  border: 1px solid #f0d98c;
 }
 
 /* Whitelist table sizing and alignment */
