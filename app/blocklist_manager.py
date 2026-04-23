@@ -288,7 +288,8 @@ def add_blocklist_entry(source: str) -> bool:
         "id": str(uuid.uuid4())[:8],
         "source": source,
         "format": "dnsmasq",
-        "enabled": True
+        "enabled": True,
+        "pending_update": True
     })
 
     save_blocklist_sources(entries)
@@ -304,6 +305,9 @@ def load_blocklist_sources() -> list:
             data = json.load(f)
 
         if isinstance(data, list):
+            for entry in data:
+                if "pending_update" not in entry:
+                    entry["pending_update"] = False
             return data
     except (OSError, json.JSONDecodeError):
         pass
@@ -317,6 +321,9 @@ def toggle_blocklist_entry(source: str) -> bool:
     for entry in entries:
         if entry.get("source") == source:
             entry["enabled"] = not entry.get("enabled", False)
+
+            entry["pending_update"] = True
+                  
             save_blocklist_sources(entries)
             return True
 

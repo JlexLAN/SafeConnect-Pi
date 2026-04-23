@@ -108,8 +108,11 @@
                   <td class="col-source">{{ item.source }}</td>
                   <td class="col-format">{{ item.format }}</td>
                     <td class="col-update-status">
+                      {% if item.pending_update %}
+                        <span class="badge status-warning">Pending update</span>
+                      {% elif deployment_status.status == "success" %}
                       {% if not item.enabled %}
-                        <span class="update-badge update-not-updated">Not updated</span>
+                        <span class="update-badge update-disabled">Disabled</span>
                       {% elif deployment_status.status == 'success' %}
                         <span class="update-badge update-success">Updated recently</span>
                       {% elif deployment_status.status == 'warning' %}
