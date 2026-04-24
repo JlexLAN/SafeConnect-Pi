@@ -208,7 +208,7 @@ def get_active_devices(window_minutes=15):
 
     rows = conn.execute("""
         SELECT client_ip,
-               MAX(timestamp) AS last_seen,
+               MAX(id) AS last_event_id,
                COUNT(*) AS total_queries
         FROM dns_events
         WHERE client_ip IS NOT NULL
@@ -221,7 +221,16 @@ def get_active_devices(window_minutes=15):
     devices = []
 
     for r in rows:
-        last_seen_ts = parse_syslog_timestamp(r["last_seen"])
+        last_event = conn.execute("""
+            SELECT timestamp
+            FROM dns_events
+            WHERE id = ?
+        """, (r["last_event_id"],)).fetchone()
+
+        if not last_event:
+            continue
+
+        last_seen_ts = parse_syslog_timestamp(last_event["timestamp"])
 
         # Skip devices not active recently
         if last_seen_ts and last_seen_ts < activity_cutoff:
