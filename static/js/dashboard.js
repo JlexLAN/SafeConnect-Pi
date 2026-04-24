@@ -435,7 +435,7 @@ async function loadRecent() {
           <td class="muted">--</td>
         </tr>
       `;
-      renderBlockedTableAndSummary([]);
+      // renderBlockedTableAndSummary([]);
       return;
     }
 
@@ -480,7 +480,7 @@ async function loadRecent() {
       tbody.appendChild(tr);
     });
 
-    renderBlockedTableAndSummary(data);
+    // renderBlockedTableAndSummary(data);
 
   } catch (err) {
     markFailure();
@@ -497,6 +497,20 @@ async function loadRecent() {
       `;
     }
 
+    // renderBlockedTableAndSummary([]);
+  }
+}
+
+async function loadRecentBlocked() {
+  try {
+    const res = await fetchWithAuth("/recent-blocked");
+    if (!res.ok) throw new Error(`/recent-blocked HTTP ${res.status}`);
+    const data = await res.json();
+
+    renderBlockedTableAndSummary(data);
+
+  } catch (err) {
+    markFailure();
     renderBlockedTableAndSummary([]);
   }
 }
@@ -510,6 +524,7 @@ async function refreshAll() {
     loadNotices(),
     loadTopDomains(),
     loadRecent(),
+    loadRecentBlocked(),
   ]);
 
   // Update status and timestamp once per cycle

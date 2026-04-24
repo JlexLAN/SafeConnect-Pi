@@ -53,6 +53,7 @@ VALID_SYSTEM_MODES = {"filtering", "monitoring"}
 SESSION_ACTIVITY_EXEMPT_ENDPOINTS = {
     "stats",
     "recent",
+    "recent_blocked"
     "top_domains",
     "devices",
     "notices",
@@ -574,6 +575,39 @@ def recent():
         }
         for r in filtered_rows
     ]
+    return jsonify(data)
+
+@app.route("/recent-blocked")
+@login_required
+def recent_blocked():
+    conn = get_db()
+    rows = conn.execute(
+        """
+        SELECT id, timestamp, client_ip, domain, action, response_ip, block_category, block_reason
+        FROM dns_events
+        WHERE action='blocked'
+        ORDER BY id DESC
+        LIMIT 200;
+        """
+    ).fetchall()
+    
+    filtered_rows = [r for r in rows if not is_noise_domain(r["domain"])]
+    filtered_rows = filtered_rows[:100]
+
+    data = [
+        {
+            "id": r["id"],
+            "timestamp": r["timestamp"],
+            "client_ip": r["client_ip"],
+            "domain": r["domain"],
+            "action": r["action"],
+            "response_ip": r["response_ip"],
+            "block_category": r["block_category"],
+            "block_reason": r["block_reason"],
+        }
+        for r in filtered_rows
+    ]
+
     return jsonify(data)
 
 @app.route("/devices")
