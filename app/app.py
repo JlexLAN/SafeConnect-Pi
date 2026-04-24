@@ -531,7 +531,7 @@ def safesearch_toggle():
 def top_domains():
     conn = get_db()
 
-    cutoff = datetime.now() - timedelta(hours=24)
+    cutoff = datetime.now() - timedelta(minutes=10)
     cutoff_str = cutoff.strftime("%Y-%m-%d %H:%M:%S")
 
     rows = conn.execute(
