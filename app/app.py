@@ -206,7 +206,7 @@ def get_active_devices(window_minutes=15):
 
     rows = conn.execute("""
         SELECT client_ip,
-               MAX(timestamp) AS last seen,
+               MAX(timestamp) AS last_seen,
                COUNT(*) AS total_queries,
                SUM(CASE WHEN action='blocked' THEN 1 ELSE 0 END) AS blocked_queries
         FROM dns_events
