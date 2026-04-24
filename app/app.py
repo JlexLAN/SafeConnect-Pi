@@ -206,7 +206,7 @@ def get_active_devices(window_minutes=15):
 
     rows = conn.execute("""
         SELECT client_ip,
-               timestamp,
+               MAX(timestamp) AS last seen,
                COUNT(*) AS total_queries,
                SUM(CASE WHEN action='blocked' THEN 1 ELSE 0 END) AS blocked_queries
         FROM dns_events
@@ -220,7 +220,7 @@ def get_active_devices(window_minutes=15):
     devices = []
 
     for r in rows:
-        ts = parse_syslog_timestamp(r["timestamp"])
+        ts = parse_syslog_timestamp(r["last_seen"])
         if ts and ts < cutoff:
             continue
 
