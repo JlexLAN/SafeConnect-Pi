@@ -270,7 +270,10 @@ def get_active_devices(window_minutes=15):
 DEVICE_ALIASES = {
     "192.168.220.134": "john-Ubuntu-HelpDesk",
 }
-
+def get_today_cutoff():
+    """Return today's local midnight as a datetime object."""
+    now = datetime.now()
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
 def get_device_name(ip: str) -> str:
     """
@@ -439,7 +442,7 @@ def stats():
         "SELECT COUNT(*) AS count FROM dns_events"
     ).fetchone()["count"]
     
-    cutoff = datetime.now() - timedelta(hours=24)
+    cutoff = get_today_cutoff()
 
     blocked_rows_24h = conn.execute("""
         SELECT timestamp
@@ -543,12 +546,13 @@ def safesearch_toggle():
     return redirect(url_for("blocklists_page"))
 
 
+
 @app.route("/top-domains")
 @login_required
 def top_domains():
     conn = get_db()
 
-    cutoff = datetime.now() - timedelta(hours=24)
+    cutoff = get_today_cutoff()
 
     rows = conn.execute(
         """
