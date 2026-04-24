@@ -202,13 +202,14 @@ def parse_syslog_timestamp(ts: str):
 
 def get_active_devices(window_minutes=15):
     conn = get_db()
-    cutoff = datetime.now() - timedelta(minutes=window_minutes)
+
+    activity_cutoff = datetime.now() - timedelta(minutes=window_minutes)
+    today_cutoff = get_today_cutoff()
 
     rows = conn.execute("""
         SELECT client_ip,
                MAX(timestamp) AS last_seen,
-               COUNT(*) AS total_queries,
-               SUM(CASE WHEN action='blocked' THEN 1 ELSE 0 END) AS blocked_queries
+               COUNT(*) AS total_queries
         FROM dns_events
         WHERE client_ip IS NOT NULL
           AND client_ip != ''
@@ -220,15 +221,41 @@ def get_active_devices(window_minutes=15):
     devices = []
 
     for r in rows:
-        ts = parse_syslog_timestamp(r["last_seen"])
-        if ts and ts < cutoff:
+        last_seen_ts = parse_syslog_timestamp(r["last_seen"])
+
+        # Skip devices not active recently
+        if last_seen_ts and last_seen_ts < activity_cutoff:
             continue
 
         ip = r["client_ip"]
+
+        # 🔹 Calculate blocked TODAY for this device
+        blocked_rows = conn.execute("""
+            SELECT timestamp
+            FROM dns_events
+            WHERE action='blocked'
+              AND client_ip = ?
+            ORDER BY id DESC
+            LIMIT 2000
+        """, (ip,)).fetchall()
+
+        blocked_today = 0
+
+        for br in blocked_rows:
+            ts = parse_syslog_timestamp(br["timestamp"])
+
+            if not ts:
+                continue
+
+            if ts < today_cutoff:
+                break  # stop early (sorted DESC)
+
+            blocked_today += 1
+
         devices.append({
             "client_ip": ip,
             "hostname": get_device_name(ip),
-            "blocked_queries": r["blocked_queries"] or 0
+            "blocked_queries": blocked_today
         })
 
     return devices
@@ -703,7 +730,7 @@ def recent_blocked():
 @login_required
 def devices():
     return jsonify({
-        "devices": get_active_devices(window_minutes=99999)
+        "devices": get_active_devices(window_minutes=15)
     })
 
 @app.route("/notices")
