@@ -530,14 +530,20 @@ def safesearch_toggle():
 @login_required
 def top_domains():
     conn = get_db()
+
+    cutoff = datetime.now() - timedelta(hours=24)
+    cutoff_str = cutoff.strftime("%Y-%m-%d %H:%M:%S")
+
     rows = conn.execute(
         """
         SELECT domain, COUNT(*) AS hits
         FROM dns_events
+        WHERE timestamp >= ?
         GROUP BY domain
         ORDER BY hits DESC
-        LIMIT 50;
-        """
+        LIMIT 100;
+        """,
+        (cutoff_str,)
     ).fetchall()
     
     filtered_rows = [r for r in rows if not is_noise_domain(r["domain"])]
