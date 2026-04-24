@@ -438,10 +438,27 @@ def stats():
     total = conn.execute(
         "SELECT COUNT(*) AS count FROM dns_events"
     ).fetchone()["count"]
+    
+    cutoff = datetime.now() - timedelta(hours=24)
 
-    blocked = conn.execute(
-        "SELECT COUNT(*) AS count FROM dns_events WHERE action='blocked'"
-    ).fetchone()["count"]
+    blocked_rows_24h = conn.execute("""
+        SELECT timestamp
+        FROM dns_events
+        WHERE action='blocked'
+        ORDER BY id DESC
+        LIMIT 5000
+    """).fetchall()
+
+    blocked = 0
+
+    for r in blocked_rows_24h:
+        ts = parse_syslog_timestamp(r["timestamp"])
+
+        if not ts:
+            continue
+
+        if ts >= cutoff:
+            blocked += 1
 
     allowed = conn.execute(
         "SELECT COUNT(*) AS count FROM dns_events WHERE action='allowed'"
@@ -531,7 +548,7 @@ def safesearch_toggle():
 def top_domains():
     conn = get_db()
 
-    cutoff = datetime.now() - timedelta(minutes=10)
+    cutoff = datetime.now() - timedelta(hours=24)
 
     rows = conn.execute(
         """
