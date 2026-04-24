@@ -601,17 +601,37 @@ def top_domains():
 @login_required
 def recent():
     conn = get_db()
+    cutoff = get_today_cutoff()
+
+
     rows = conn.execute(
         """
         SELECT id, timestamp, client_ip, domain, action, response_ip, block_category, block_reason
         FROM dns_events
         ORDER BY id DESC
-        LIMIT 100;
+        LIMIT 5000;
         """
     ).fetchall()
     
-    filtered_rows = [r for r in rows if not is_noise_domain(r["domain"])]
-    filtered_rows = filtered_rows[:100]
+    filtered_rows = []
+
+    for r in rows:
+        ts = parse_syslog_timestamp(r["timestamp"])
+
+        if not ts:
+            continue
+
+        if ts < cutoff:
+            continue
+
+        if is_noise_domain(r["domain"]):
+            continue
+
+        filtered_rows.append(r)
+
+        if len(filtered_rows) >= 1000:
+            break
+
 
     data = [
         {
@@ -632,18 +652,36 @@ def recent():
 @login_required
 def recent_blocked():
     conn = get_db()
+    cutoff = get_today_cutoff()
+
     rows = conn.execute(
         """
         SELECT id, timestamp, client_ip, domain, action, response_ip, block_category, block_reason
         FROM dns_events
         WHERE action='blocked'
         ORDER BY id DESC
-        LIMIT 200;
+        LIMIT 5000;
         """
     ).fetchall()
     
-    filtered_rows = [r for r in rows if not is_noise_domain(r["domain"])]
-    filtered_rows = filtered_rows[:100]
+    filtered_rows = []
+
+    for r in rows:
+        ts = parse_syslog_timestamp(r["timestamp"])
+
+        if not ts:
+            continue
+
+        if ts < cutoff:
+            continue
+
+        if is_noise_domain(r["domain"]):
+            continue
+
+        filtered_rows.append(r)
+
+        if len(filtered_rows) >= 1000:
+            break
 
     data = [
         {
