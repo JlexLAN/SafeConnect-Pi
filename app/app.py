@@ -532,24 +532,48 @@ def top_domains():
     conn = get_db()
 
     cutoff = datetime.now() - timedelta(minutes=10)
-    cutoff_str = cutoff.strftime("%Y-%m-%d %H:%M:%S")
 
     rows = conn.execute(
         """
-        SELECT domain, COUNT(*) AS hits
+        SELECT timestamp, domain
         FROM dns_events
-        WHERE timestamp >= ?
-        GROUP BY domain
-        ORDER BY hits DESC
-        LIMIT 100;
+        WHERE domain IS NOT NULL
+          AND domain != ''
+        ORDER BY id DESC
+        LIMIT 5000;
         """,
-        (cutoff_str,)
+        
     ).fetchall()
-    
-    filtered_rows = [r for r in rows if not is_noise_domain(r["domain"])]
-    filtered_rows = filtered_rows[:15]
 
-    data = [{"domain": r["domain"], "hits": r["hits"]} for r in filtered_rows]
+    counts = {}
+    
+    for r in rows:
+        ts = parse_syslog_timestamp(r["timestamp"])
+
+        if not ts:
+            continue
+
+        if ts < cutoff:
+            continue
+
+        domain = r["domain"]
+
+        if is_noise_domain(domain):
+            continue
+
+        counts[domain] = counts.get(domain, 0) + 1
+
+    top_items = sorted(
+        counts.items(),
+        key=lambda item: item[1],
+        reverse=True
+    )[:15]
+
+    data = [
+        {"domain": domain, "hits": hits}
+        for domain, hits in top_items
+    ]
+
     return jsonify(data)
 
 @app.route("/recent")
