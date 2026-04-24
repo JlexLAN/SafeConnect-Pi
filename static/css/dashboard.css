@@ -934,7 +934,10 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 
 /* Blocklists page layout */
 .page-blocklists {
-  grid-template-rows: auto 1fr auto;
+  height: 100vh;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
 }
 
 .page-actions-global form {
@@ -958,15 +961,16 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
   min-height: 0;
   display: grid;
   grid-template-columns: 1fr;
-  grid-template-rows: minmax(260px, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 10px;
+  overflow: hidden;
 }
 
 .blocklists-panel {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow: visible;
+  overflow: hidden;
   padding-bottom: 6px;
 }
 
@@ -1047,11 +1051,16 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
 }
 
 .blocklists-table-wrap {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
   overflow-y: auto;
   overflow-x: hidden;
-  min-height: 0;
   padding: 0 8px 8px;
+}
+
+.blocklists-panel .panel-actions {
+  flex: 0 0 auto;
 }
 
 .whitelist-table-wrap {
