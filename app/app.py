@@ -900,10 +900,15 @@ def whitelist_toggle():
 def whitelist_add():
     domain = request.form.get("domain", "").strip()
 
-    if domain:
-        add_whitelist_entry(domain)
+    if not domain:
+        flash("Please enter a domain before adding it to the whitelist.", "error")
+    elif add_whitelist_entry(domain):
+        flash("Whitelist domain added successfully.", "success")
+    else:
+        flash("Invalid domain, duplicate entry, or unsupported whitelist value.", "error")
 
     return redirect(url_for("blocklists_page"))
+
 
 @app.route("/whitelist/remove", methods=["POST"])
 @login_required
