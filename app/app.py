@@ -808,8 +808,19 @@ def blocklist_toggle():
 def blocklist_add():
     source = request.form.get("source", "").strip()
 
-    if source:
-        add_blocklist_entry(source)
+
+    if not source:
+        flash("Please enter a blocklist URL before adding it.", "error")
+
+    elif add_blocklist_entry(source):
+        flash("Blocklist source added successfully.", "success")
+
+    else:
+        flash(
+            "Invalid, duplicate, unreachable, or unsupported blocklist URL. "
+            "Only reachable HTTP/HTTPS sources are accepted.",
+            "error"
+        )
 
     return redirect(url_for("blocklists_page"))
 
