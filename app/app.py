@@ -122,6 +122,7 @@ def check_session_timeout():
         session["last_activity"] = now.isoformat()
 
 
+
 def ensure_dev_data():
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
@@ -483,6 +484,27 @@ def logout():
 @login_required
 def home():
     return redirect(url_for("dashboard"))
+
+@app.route("/admin/reset-dns-activity", methods=["POST"])
+@login_required
+def reset_dns_activity():
+    try:
+        conn = get_db()
+
+        conn.execute("DELETE FROM dns_events")
+        conn.commit()
+
+        return jsonify({
+            "success": True,
+            "message": "DNS activity history cleared successfully."
+        })
+
+    except Exception as e:
+        return jsonify({
+            "success": False,
+            "message": str(e)
+        }), 500
+
 
 @app.route("/stats")
 @login_required

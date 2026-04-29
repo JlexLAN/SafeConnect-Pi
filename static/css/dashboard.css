@@ -550,6 +550,13 @@ html, body {
 .blocked-summary { grid-area: summary; }
 .notices { grid-area: notices; }
 
+.reset-btn {
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
 /* Give sections full height inside grid cells */
 .dns-overview,
 .right-top,

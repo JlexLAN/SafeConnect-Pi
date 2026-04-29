@@ -310,6 +310,34 @@ async function loadTopDomains() {
   }
 }
 
+async function resetDnsActivity() {
+  const confirmed = confirm(
+    "Clear all DNS activity history from the dashboard?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch("/admin/reset-dns-activity", {
+      method: "POST"
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message || "Reset failed");
+    }
+
+    alert("DNS activity reset successfully.");
+
+    refreshAll();
+
+  } catch (err) {
+    alert("Failed to reset DNS activity.");
+    console.error(err);
+  }
+}
+
 function getCategoryBadgeClass(category) {
   const value = String(category || "").toLowerCase().trim();
 
@@ -535,6 +563,11 @@ async function refreshAll() {
 
 // Initial load + interval
 document.addEventListener("DOMContentLoaded", () => {
+  const resetBtn = document.getElementById("resetDnsActivityBtn");
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", resetDnsActivity);
+  }
   initModeSelector();
   loadSystemMode();
   refreshAll();
