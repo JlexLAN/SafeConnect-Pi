@@ -705,8 +705,12 @@ def recent():
         if ts < cutoff:
             continue
 
+        if r["client_ip"] == "127.0.0.1":
+            continue
+
         if is_noise_domain(r["domain"]):
             continue
+
 
         filtered_rows.append(r)
 
@@ -756,6 +760,9 @@ def recent_blocked():
             continue
 
         if ts < cutoff:
+            continue
+
+        if r["client_ip"] == "127.0.0.1":
             continue
 
         if is_noise_domain(r["domain"]):
