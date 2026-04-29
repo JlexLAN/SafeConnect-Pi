@@ -53,7 +53,7 @@ VALID_SYSTEM_MODES = {"filtering", "monitoring"}
 SESSION_ACTIVITY_EXEMPT_ENDPOINTS = {
     "stats",
     "recent",
-    "recent_blocked"
+    "recent_blocked",
     "top_domains",
     "devices",
     "notices",

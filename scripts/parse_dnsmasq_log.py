@@ -152,13 +152,48 @@ def load_active_blocked_domains():
     
 CURRENT_MODE = load_system_mode()
 BLOCKED_DOMAIN_METADATA = load_active_blocked_domains()
+
+def find_block_metadata(domain: str):
+    """
+    Find metadata for exact domains or parent domains.
+
+    Examples:
+    www.123movies.com -> 123movies.com
+    cdn.ads.example.com -> ads.example.com -> example.com
+    """
+    domain = domain.lower().strip().rstrip(".")
+
+    # Exact match
+    metadata = BLOCKED_DOMAIN_METADATA.get(domain)
+    if metadata:
+        return metadata
+
+    # Handle www. prefix
+    if domain.startswith("www."):
+        parent = domain[4:]
+        metadata = BLOCKED_DOMAIN_METADATA.get(parent)
+
+        if metadata:
+            return metadata
+
+    # Walk up subdomains
+    parts = domain.split(".")
+
+    for i in range(1, len(parts) - 1):
+        parent = ".".join(parts[i:])
+        metadata = BLOCKED_DOMAIN_METADATA.get(parent)
+
+        if metadata:
+            return metadata
+
+    return None
     
 def classify_block_from_metadata(domain: str):
     """
     Return (block_category, block_reason, block_source) using saved blocklist metadata
     when available, otherwise fall back to keyword-based classification.
     """
-    metadata = BLOCKED_DOMAIN_METADATA.get(domain.lower())
+    metadata = find_block_metadata(domain)
 
     if metadata:
         category = metadata.get("category", "general")
