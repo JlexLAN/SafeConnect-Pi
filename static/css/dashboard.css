@@ -166,7 +166,7 @@ html, body {
     "overview righttop"
     "devices blocked"
     "summary notices";
-  gap: 14px;
+  gap: 8px;
   align-items: stretch;
 }
 
