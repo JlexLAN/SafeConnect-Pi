@@ -554,7 +554,7 @@ def stats():
     cutoff = get_today_cutoff()
 
     blocked_rows_24h = conn.execute("""
-        SELECT timestamp
+        SELECT timestamp, domain
         FROM dns_events
         WHERE action='blocked'
         ORDER BY id DESC
@@ -569,8 +569,13 @@ def stats():
         if not ts:
             continue
 
-        if ts >= cutoff:
-            blocked += 1
+        if ts < cutoff:
+            continue
+
+        if is_noise_domain(r["domain"]):
+            continue
+
+        blocked += 1
 
     allowed = conn.execute(
         "SELECT COUNT(*) AS count FROM dns_events WHERE action='allowed'"
