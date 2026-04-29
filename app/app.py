@@ -648,6 +648,36 @@ def top_domains():
 
     return jsonify(data)
 
+def deduplicate_recent_rows(rows):
+    """
+    Remove duplicate DNS display rows.
+
+    If the same timestamp, client and domain appears as both allowed and blocked,
+    keep the blocked event because it is the security-relevant outcome.
+    """
+    deduped = {}
+
+    for r in rows:
+        key = (
+            r["timestamp"],
+            r["client_ip"],
+            r["domain"]
+        )
+
+        existing = deduped.get(key)
+
+        if existing is None:
+            deduped[key] = r
+            continue
+
+        existing_action = str(existing["action"]).lower()
+        current_action = str(r["action"]).lower()
+
+        if existing_action != "blocked" and current_action == "blocked":
+            deduped[key] = r
+
+    return list(deduped.values())
+
 @app.route("/recent")
 @login_required
 def recent():
@@ -682,6 +712,8 @@ def recent():
 
         if len(filtered_rows) >= 1000:
             break
+    
+    filtered_rows = deduplicate_recent_rows(filtered_rows)
 
 
     data = [
@@ -733,6 +765,8 @@ def recent_blocked():
 
         if len(filtered_rows) >= 1000:
             break
+
+    filtered_rows = deduplicate_recent_rows(filtered_rows)
 
     data = [
         {
