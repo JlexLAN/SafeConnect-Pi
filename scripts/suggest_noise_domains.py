@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import json
 import sqlite3
 from pathlib import Path
@@ -64,6 +65,13 @@ def load_noise_patterns():
         pass
 
     return []
+
+def save_noise_patterns(patterns):
+    unique_patterns = sorted(set(patterns))
+
+    with NOISE_PATTERNS_PATH.open("w", encoding="utf-8") as f:
+        json.dump(unique_patterns, f, indent=2)
+        f.write("\n")
 
 
 def is_already_noise(domain, noise_patterns):
@@ -131,7 +139,30 @@ def suggest_noise_domains(limit=40, min_hits=3):
 
 
 def main():
-    candidates = suggest_noise_domains()
+    parser = argparse.ArgumentParser(
+        description="Suggest likely dashboard noise domains from SafeConnect-Pi DNS logs."
+    )
+    parser.add_argument(
+        "--add",
+        action="store_true",
+        help="Interactively add selected suggestions to noise_patterns.json"
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=40,
+        help="Maximum number of suggestions to show"
+    )
+    parser.add_argument(
+        "--min-hits",
+        type=int,
+        default=3,
+        help="Minimum number of hits required before suggesting a domain"
+    )
+
+    args = parser.parse_args()
+
+    candidates = suggest_noise_domains(limit=args.limit, min_hits=args.min_hits)
 
     if not candidates:
         print("No new noise candidates found.")
@@ -142,8 +173,32 @@ def main():
     for index, (domain, hits) in enumerate(candidates, start=1):
         print(f"{index:>2}. {domain:<60} {hits} hits")
 
-    print("\nReview these manually before adding them to noise_patterns.json.")
-    print("This script only suggests candidates; it does not modify files.")
+    if not args.add:
+        print("\nReview these manually before adding them to noise_patterns.json.")
+        print("Run with --add to interactively add selected domains.")
+        return
+
+    noise_patterns = load_noise_patterns()
+    added = []
+
+    print("\nInteractive add mode")
+    print("Press y to add, anything else to skip.\n")
+
+    for domain, hits in candidates:
+        choice = input(f"Add {domain} ({hits} hits)? [y/N]: ").strip().lower()
+
+        if choice == "y":
+            noise_patterns.append(domain)
+            added.append(domain)
+
+    if added:
+        save_noise_patterns(noise_patterns)
+        print("\nAdded noise patterns:")
+        for domain in added:
+            print(f"- {domain}")
+        print(f"\nSaved to {NOISE_PATTERNS_PATH}")
+    else:
+        print("\nNo changes made.")
 
 
 if __name__ == "__main__":
