@@ -257,7 +257,7 @@ def get_active_devices(window_minutes=15):
 
         # 🔹 Calculate blocked TODAY for this device
         blocked_rows = conn.execute("""
-            SELECT timestamp
+            SELECT timestamp, domain
             FROM dns_events
             WHERE action='blocked'
               AND client_ip = ?
@@ -275,6 +275,9 @@ def get_active_devices(window_minutes=15):
 
             if ts < today_cutoff:
                 break  # stop early (sorted DESC)
+
+            if is_noise_domain(br["domain"]):
+                continue
 
             blocked_today += 1
 
