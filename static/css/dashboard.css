@@ -557,6 +557,26 @@ html, body {
     cursor: pointer;
 }
 
+.overview-subheader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-right: 12px;
+}
+
+.overview-subheader .subheading {
+    margin: 0;
+}
+
+.reset-btn {
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+
 /* Give sections full height inside grid cells */
 .dns-overview,
 .right-top,
