@@ -384,7 +384,7 @@ function renderBlockedTableAndSummary(recentEvents) {
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td title="${domain}">${domain}</td>
+      <td class="domain-cell" title="${domain}">${domain}</td>
       <td>${ip}</td>
       <td><span class="${badgeClass}">${category}</span></td>
       <td class="reason-cell">
