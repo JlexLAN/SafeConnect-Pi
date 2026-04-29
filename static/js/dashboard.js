@@ -312,13 +312,13 @@ async function loadTopDomains() {
 
 async function resetDnsActivity() {
   const confirmed = confirm(
-    "Clear all DNS activity history from the dashboard?"
+    "Reset the DNS Activity Overview chart from this point onward?"
   );
 
   if (!confirmed) return;
 
   try {
-    const res = await fetch("/admin/reset-dns-activity", {
+    const res = await fetch("/admin/reset-dns-overview", {
       method: "POST"
     });
 
@@ -328,7 +328,7 @@ async function resetDnsActivity() {
       throw new Error(data.message || "Reset failed");
     }
 
-    alert("DNS activity reset successfully.");
+    alert("DNS Activity Overview chart reset successfully.");
 
     refreshAll();
 

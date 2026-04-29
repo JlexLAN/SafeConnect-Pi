@@ -49,6 +49,7 @@ SESSION_TIMEOUT = timedelta(minutes=15)
 SYSTEM_MODE_PATH = Path("data/system_mode.json")
 DEFAULT_SYSTEM_MODE = "filtering"
 VALID_SYSTEM_MODES = {"filtering", "monitoring"}
+TOP_DOMAINS_RESET_PATH = Path("data/top_domains_reset.json")
 
 SESSION_ACTIVITY_EXEMPT_ENDPOINTS = {
     "stats",
@@ -322,10 +323,41 @@ def get_active_devices(window_minutes=15):
 DEVICE_ALIASES = {
     "192.168.220.134": "john-Ubuntu-HelpDesk",
 }
+
+def get_top_domains_reset_time():
+    """Return the manual reset time for DNS Activity Overview, if set."""
+    if not TOP_DOMAINS_RESET_PATH.exists():
+        return None
+
+    try:
+        with TOP_DOMAINS_RESET_PATH.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        reset_at = data.get("reset_at")
+        if not reset_at:
+            return None
+
+        return datetime.fromisoformat(reset_at)
+
+    except (OSError, json.JSONDecodeError, ValueError, TypeError):
+        return None
+
+
+def get_top_domains_cutoff():
+    """Use today's midnight unless the DNS overview was reset later."""
+    today_cutoff = get_today_cutoff()
+    reset_time = get_top_domains_reset_time()
+
+    if reset_time and reset_time > today_cutoff:
+        return reset_time
+
+    return today_cutoff
+
 def get_today_cutoff():
     """Return today's local midnight as a datetime object."""
     now = datetime.now()
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
 
 def get_device_name(ip: str) -> str:
     """
@@ -485,18 +517,22 @@ def logout():
 def home():
     return redirect(url_for("dashboard"))
 
-@app.route("/admin/reset-dns-activity", methods=["POST"])
+@app.route("/admin/reset-dns-overview", methods=["POST"])
 @login_required
-def reset_dns_activity():
+def reset_dns_overview():
     try:
-        conn = get_db()
+        TOP_DOMAINS_RESET_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-        conn.execute("DELETE FROM dns_events")
-        conn.commit()
+        with TOP_DOMAINS_RESET_PATH.open("w", encoding="utf-8") as f:
+            json.dump(
+                {"reset_at": datetime.now().isoformat(timespec="seconds")},
+                f,
+                indent=2
+            )
 
         return jsonify({
             "success": True,
-            "message": "DNS activity history cleared successfully."
+            "message": "DNS Activity Overview reset successfully."
         })
 
     except Exception as e:
@@ -625,7 +661,7 @@ def safesearch_toggle():
 def top_domains():
     conn = get_db()
 
-    cutoff = get_today_cutoff()
+    cutoff = get_top_domains_cutoff()
 
     rows = conn.execute(
         """

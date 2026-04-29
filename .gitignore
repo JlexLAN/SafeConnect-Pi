@@ -18,7 +18,7 @@ logs/*.log
 !logs/.gitkeep
 *.log
 *.pid
-data/*.json
+data/system_mode.json
 data/safesearch_state.json
 
 # Allow specific baseline files if needed
