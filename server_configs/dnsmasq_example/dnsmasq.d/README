@@ -1,7 +1,17 @@
-# All files in this directory will be read by dnsmasq as 
-# configuration files, except if their names end in 
-# ".dpkg-dist",".dpkg-old" or ".dpkg-new"
-#
-# This can be changed by editing /etc/default/dnsmasq
+# dnsmasq Include Directory
+
+This directory represents the `/etc/dnsmasq.d/` include directory used during SafeConnect-Pi deployment.
+
+SafeConnect-Pi generates runtime configuration files such as:
+
+- `safeconnect_blocklist.conf`
+- `safeconnect_safesearch.conf`
+
+These generated files are not stored in the GitHub repository because they are deployment-specific runtime outputs.
+
+The parent `dnsmasq.conf` example should include this directory using:
+
+```text
+conf-dir=/etc/dnsmasq.d/,*.conf
 
 
