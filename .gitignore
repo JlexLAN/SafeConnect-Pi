@@ -30,6 +30,7 @@ blocklists/whitelist.json
 
 # Generated configs
 blocklists/generated/
+server_configs/**/safeconnect_blocklist.conf
 
 # Dashboard cache
 dashboard/static/generated/
@@ -79,3 +80,5 @@ data/auth.json
 data/system_mode.json
 data/active_blocked_domains.json
 data/parser_state.json
+data/top_domains_reset.json
+data/noise_patterns.json
