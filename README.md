@@ -84,7 +84,9 @@ SafeConnect-Pi was intentionally designed to prioritise local control and transp
 
 | Component | Technology |
 |---|---|
-| Hardware Target | Raspberry Pi 4 / Raspberry Pi 5 |
+| Hardware Target | Raspberry Pi 4/5 2GB RAM recommended as a minimum |
+    Raspberry Pi 3 may be suitable for reduced or experimental deployments |
+    Raspberry Pi Zero-class boards are not recommended for the full SafeConnect-Pi feature set |
 | DNS Filtering | dnsmasq |
 | Backend | Python 3 |
 | Dashboard | Flask |
@@ -92,7 +94,7 @@ SafeConnect-Pi was intentionally designed to prioritise local control and transp
 | Database | SQLite3 |
 | Automation | systemd services and timers |
 | Operating System | Ubuntu Server LTS |
-| Blocklists | StevenBlack, oisd, URLHaus, PhishTank and others |
+| Blocklists | hagezi, StevenBlack, oisd, URLHaus, PhishTank and others |
 
 ---
 
@@ -185,13 +187,16 @@ pip install -r requirements.txt
 
 ## Create required local configuration files
 
-Example:
+
+Create required local runtime files:
 
 ```bash
 cp data/noise_patterns.example.json data/noise_patterns.json
 ```
 
-Additional runtime configuration files may need to be created depending on deployment requirements.
+The authentication file must be created manually for protected dashboard access:
+
+data/auth.json
 
 ---
 
@@ -300,7 +305,7 @@ Planned or proposed future improvements include:
 
 ---
 
-# Educational Purpose
+# Academic Context
 
 This project was developed as part of the Open University TM470 Computing and IT project module.
 
@@ -326,7 +331,7 @@ At present, this repository is provided for educational and demonstration purpos
 
 # Author
 
-John Lanigan  
+JlexLAN  
 BSc Cyber Security (Open University)
 
 ---
