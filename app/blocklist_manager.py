@@ -217,6 +217,7 @@ def generate_safesearch_dnsmasq_config(state: dict) -> str:
 
         youtube_domains = (
             "www.youtube.com",
+            "youtube.com",
             "m.youtube.com",
             "youtubei.googleapis.com",
             "youtube.googleapis.com",

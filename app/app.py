@@ -124,11 +124,13 @@ def check_session_timeout():
 
 
 
-def ensure_dev_data():
+def ensure_database():
+    """Create the DNS event database schema without inserting development test data."""
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
-    # Create table if not exists
     cur.execute("""
     CREATE TABLE IF NOT EXISTS dns_events (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -143,25 +145,8 @@ def ensure_dev_data():
     )
     """)
 
-    # Check if table empty
-    count = cur.execute("SELECT COUNT(*) FROM dns_events").fetchone()[0]
-
-    if count == 0:
-        print("[DEV] Seeding test data...")
-        cur.executemany("""
-        INSERT INTO dns_events (timestamp, client_ip, query_type, domain, action, response_ip, block_category, block_reason)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, [
-            ("2026-02-20 12:00:00", "192.168.0.10", "A", "google.com", "allowed", "142.251.142.142", None, None),
-            ("2026-02-20 12:00:10", "192.168.0.11", "A", "youtube.com", "allowed", "142.250.200.14", None, None),
-            # Blocked examples now include category + reason:
-            ("2026-02-20 12:00:15", "192.168.0.15", "A", "adult-test.example", "blocked", "0.0.0.0", "adult", "Matched keyword 'adult' (dev seed)"),
-            ("2026-02-20 12:00:20", "192.168.0.21", "A", "phish-test.example", "blocked", "0.0.0.0", "malware", "Matched keyword 'phish' (dev seed)"),
-
-            ("2026-02-20 12:00:25", "192.168.0.10", "A", "google.com", "allowed", "142.251.142.142", None, None),
-        ])
-
     conn.commit()
+    conn.close()
 
 def ensure_system_mode_file():
     """Ensure the system mode file exists with a safe default."""
@@ -215,7 +200,13 @@ def parse_syslog_timestamp(ts: str):
         return datetime.strptime(f"{year} {ts}", "%Y %b %d %H:%M:%S")
     except Exception:
         return None
-    
+
+LAN_CLIENT_PREFIX = "192.168.0."
+
+def is_lan_client(ip):
+    """Return True only for local household LAN clients."""
+    return bool(ip) and ip.startswith(LAN_CLIENT_PREFIX)
+
 
 def get_active_devices(window_minutes=15):
     conn = get_db()
@@ -231,9 +222,10 @@ def get_active_devices(window_minutes=15):
         WHERE client_ip IS NOT NULL
           AND client_ip != ''
           AND client_ip != '127.0.0.1'
+	  AND client_ip LIKE ?
         GROUP BY client_ip
         ORDER BY total_queries DESC
-    """).fetchall()
+    """, (LAN_CLIENT_PREFIX + "%",)).fetchall()
 
     devices = []
 
@@ -551,7 +543,8 @@ def stats():
     conn = get_db()
 
     total = conn.execute(
-        "SELECT COUNT(*) AS count FROM dns_events"
+        "SELECT COUNT(*) AS count FROM dns_events WHERE client_ip LIKE ?",
+	(LAN_CLIENT_PREFIX + "%",)
     ).fetchone()["count"]
     
     cutoff = get_today_cutoff()
@@ -560,9 +553,10 @@ def stats():
         SELECT timestamp, domain
         FROM dns_events
         WHERE action='blocked'
+	  AND client_ip LIKE ?
         ORDER BY id DESC
         LIMIT 5000
-    """).fetchall()
+    """, (LAN_CLIENT_PREFIX + "%",)).fetchall()
 
     blocked = 0
 
@@ -581,17 +575,19 @@ def stats():
         blocked += 1
 
     allowed = conn.execute(
-        "SELECT COUNT(*) AS count FROM dns_events WHERE action='allowed'"
+        "SELECT COUNT(*) AS count FROM dns_events WHERE action='allowed' AND client_ip LIKE ?",
+	(LAN_CLIENT_PREFIX + "%",)
     ).fetchone()["count"]
 
     blocked_rows = conn.execute("""
         SELECT domain, COUNT(*) AS hits
         FROM dns_events
         WHERE action='blocked'
+	  AND client_ip LIKE ?
         GROUP BY domain
         ORDER BY hits DESC
         LIMIT 50
-    """).fetchall()
+    """, (LAN_CLIENT_PREFIX + "%",)).fetchall()
 
     filtered_blocked_rows = [
         r for r in blocked_rows if not is_noise_domain(r["domain"])
@@ -677,10 +673,11 @@ def top_domains():
         FROM dns_events
         WHERE domain IS NOT NULL
           AND domain != ''
+	  AND client_ip LIKE ?
         ORDER BY id DESC
         LIMIT 5000;
         """,
-        
+        (LAN_CLIENT_PREFIX + "%",)
     ).fetchall()
 
     counts = {}
@@ -771,7 +768,7 @@ def recent():
         if ts < cutoff:
             continue
 
-        if r["client_ip"] == "127.0.0.1":
+        if not is_lan_client(r["client_ip"]):
             continue
 
         if is_noise_domain(r["domain"]):
@@ -828,7 +825,7 @@ def recent_blocked():
         if ts < cutoff:
             continue
 
-        if r["client_ip"] == "127.0.0.1":
+        if not is_lan_client(r["client_ip"]):
             continue
 
         if is_noise_domain(r["domain"]):
@@ -1056,5 +1053,5 @@ def whitelist_remove():
 print(app.url_map)
 
 if __name__ == "__main__":
-    ensure_dev_data()
+    ensure_database()
     app.run(host="0.0.0.0", port=5000)
