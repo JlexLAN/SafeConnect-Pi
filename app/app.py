@@ -50,6 +50,7 @@ SYSTEM_MODE_PATH = Path("data/system_mode.json")
 DEFAULT_SYSTEM_MODE = "filtering"
 VALID_SYSTEM_MODES = {"filtering", "monitoring"}
 TOP_DOMAINS_RESET_PATH = Path("data/top_domains_reset.json")
+DEVICE_ALIASES_PATH = Path("data/device_aliases.json")
 
 SESSION_ACTIVITY_EXEMPT_ENDPOINTS = {
     "stats",
@@ -315,9 +316,25 @@ def get_active_devices(window_minutes=15):
    # return devices 
 
 
-DEVICE_ALIASES = {
-    "192.168.220.134": "john-Ubuntu-HelpDesk",
-}
+def load_device_aliases():
+    """
+    Load local friendly device names for Active Network Devices.
+
+    This is intentionally manual because SafeConnect-Pi is not the DHCP server,
+    so automatic hostname discovery is unreliable on a home router network.
+    """
+    try:
+        with open(DEVICE_ALIASES_PATH, "r", encoding="utf-8") as f:
+            aliases = json.load(f)
+
+        if isinstance(aliases, dict):
+            return aliases
+
+    except Exception:
+        pass
+
+    return {}
+
 
 def get_top_domains_reset_time():
     """Return the manual reset time for DNS Activity Overview, if set."""
@@ -359,8 +376,9 @@ def get_device_name(ip: str) -> str:
     Return a friendly device name if one is known.
     Falls back to reverse DNS, then '--'.
     """
-    if ip in DEVICE_ALIASES:
-        return DEVICE_ALIASES[ip]
+    aliases = load_device_aliases()
+    if ip in aliases:
+        return aliases[ip]
 
     return resolve_hostname(ip)
 
