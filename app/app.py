@@ -658,6 +658,125 @@ def safesearch_toggle():
 
     return redirect(url_for("blocklists_page"))
 
+def get_base_domain(domain):
+    """
+    Reduce a full DNS hostname to a readable base domain.
+
+    Examples:
+    o195198.ingest.us.sentry.io      -> sentry.io
+    settings-win.data.microsoft.com  -> microsoft.com
+    p77-sg.tiktokcdn.com             -> tiktokcdn.com
+    filters2.adavoid.org             -> adavoid.org
+
+    This is a lightweight local approach for dashboard display only.
+    Raw DNS events remain unchanged in SQLite.
+    """
+    if not domain:
+        return domain
+
+    domain = domain.lower().strip().rstrip(".")
+
+    if domain.startswith("www."):
+        domain = domain[4:]
+
+    parts = domain.split(".")
+
+    if len(parts) <= 2:
+        return domain
+
+    # Common multi-part public suffixes seen in real browsing.
+    # This avoids turning example.co.uk into co.uk.
+    multipart_suffixes = {
+        "co.uk",
+        "org.uk",
+        "ac.uk",
+        "gov.uk",
+        "com.au",
+        "net.au",
+        "org.au",
+        "com.br",
+        "com.tr",
+        "com.es",
+    }
+
+    last_two = ".".join(parts[-2:])
+    last_three = ".".join(parts[-3:])
+
+    if last_two in multipart_suffixes and len(parts) >= 3:
+        return last_three
+
+    return last_two
+
+
+def normalize_domain_for_summary(domain):
+    """
+    Group related DNS subdomains into a more readable parent/service label
+    for dashboard summary views only.
+
+    The raw DNS event remains unchanged in SQLite and in Recent Queries.
+    """
+    if not domain:
+        return domain
+
+    domain = domain.lower().strip().rstrip(".")
+
+    service_rules = {
+        "youtube.com": [
+            "youtube.com",
+            "ytimg.com",
+            "youtubei.googleapis.com",
+            "youtube.googleapis.com",
+            "googlevideo.com",
+        ],
+        "google.com": [
+            "google.com",
+            "google.es",
+            "gstatic.com",
+            "googleusercontent.com",
+        ],
+        "microsoft/office": [
+            "office.com",
+            "officeapps.live.com",
+            "office.net",
+            "microsoftonline.com",
+            "spo-msedge.net",
+        ],
+        "openuniv/sharepoint": [
+            "openuniv-my.sharepoint.com",
+        ],
+        "tiktok": [
+            "tiktok.com",
+            "tiktokv.eu",
+            "tiktokcdn-eu.com",
+            "tiktokcdn.com",
+        ],
+        "idealista.com": [
+            "idealista.com",
+        ],
+        "booking.com": [
+            "booking.com",
+            "bstatic.com",
+        ],
+        "whatsapp.net": [
+            "whatsapp.net",
+        ],
+        "instagram.com": [
+            "instagram.com",
+        ],
+        "chatgpt.com": [
+            "chatgpt.com",
+            "openai.com",
+        ],
+    }
+
+    # First apply known service groupings.
+    for label, suffixes in service_rules.items():
+        for suffix in suffixes:
+            if domain == suffix or domain.endswith("." + suffix):
+                return label
+
+    # If no known service rule matches, automatically simplify to base domain.
+    return get_base_domain(domain)
 
 
 @app.route("/top-domains")
@@ -696,7 +815,8 @@ def top_domains():
         if is_noise_domain(domain):
             continue
 
-        counts[domain] = counts.get(domain, 0) + 1
+        summary_domain = normalize_domain_for_summary(domain)
+        counts[summary_domain] = counts.get(summary_domain, 0) + 1
 
     top_items = sorted(
         counts.items(),
