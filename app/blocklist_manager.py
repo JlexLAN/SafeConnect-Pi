@@ -510,6 +510,8 @@ def download_blocklist(source_url: str, timeout: int = 15) -> str | None:
 def classify_source_url(source_url: str) -> tuple[str, str]:
     """Infer a block category and source label from a blocklist source URL."""
     s = source_url.strip().lower()
+    if "fake" in s:
+        return "scam", "Fake and scam domain protection"
 
     if "porn" in s:
         return "adult", "Adult-content protection list"
@@ -518,7 +520,7 @@ def classify_source_url(source_url: str) -> tuple[str, str]:
         return "gambling", "Gambling protection list"
 
     if "anti.piracy" in s:
-        return "piracy", "Anti-piracy protection list"
+        return "piracy", "Piracy and illegal streaming protection"
 
     if "tif" in s:
         return "threat", "Threat intelligence feed"
@@ -533,19 +535,20 @@ def classify_source_url(source_url: str) -> tuple[str, str]:
         return "abused tld", "Abused TLD protection list"
 
     if s.endswith("pro.txt") or "/pro." in s or "/pro/" in s:
-        return "general", "General protection list"
+        return "general", "Ads, tracking and telemetry protection"
 
     return "general", "SafeConnect protection list"
 
 CATEGORY_PRIORITY = {
-    "general": 0,
-    "url shortener": 1,
-    "social media": 1,
-    "abused tld": 2,
-    "gambling": 2,
-    "piracy": 2,
-    "adult": 3,
-    "threat": 4,
+    "general": 1,
+    "url shortener": 2,
+    "social media": 3,
+    "abused tld": 4,
+    "gambling": 5,
+    "piracy": 6,
+    "adult": 7,
+    "threat": 8,
+    "scam": 9,
 }
 
 def should_replace_category(existing_category: str, new_category: str) -> bool:

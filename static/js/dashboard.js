@@ -350,7 +350,7 @@ function getCategoryBadgeClass(category) {
   if (value === "piracy") return "badge badge-piracy";
   if (value === "url shortener") return "badge badge-url";
   if (value === "abused tld") return "badge badge-tld";
-
+  if (value === "scam") return "badge badge-scam";
   return "badge badge-policy";
 }
 

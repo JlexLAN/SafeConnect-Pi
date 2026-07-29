@@ -252,8 +252,9 @@ html, body {
 }
 
 .badge-gambling {
-  color: #5e3a87;
-  background: #efe6f8;
+  color: #1e3a8a;
+  background-color: #dbeafe;
+  border: 1px solid #93c5fd;
 }
 
 .badge-piracy {
@@ -274,6 +275,12 @@ html, body {
 .badge-tld {
   color: #6a4b1c;
   background: #f3ead9;
+}
+
+.badge-scam {
+  color: 5b2a86;
+  background-color: #eadcff;
+  border: 1px solid #b48add;
 }
 
 /* Would-block styling */
