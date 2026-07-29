@@ -10,6 +10,7 @@ from app.blocklist_manager import (
     apply_blocklist_configuration,
     deploy_current_mode_configuration,
     write_deployment_status,
+    clear_blocklist_pending_updates,
 )
 
 
@@ -46,6 +47,8 @@ def main() -> int:
         f"{result.get('loaded_count', 0)} source(s) loaded. "
         f"{result.get('failed_count', 0)} source(s) failed."
     )
+
+    clear_blocklist_pending_updates()
 
     write_deployment_status(
         status="success",
