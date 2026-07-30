@@ -1610,3 +1610,305 @@ thead th { background: rgba(255,255,255,0.04); color: var(--text); }
     white-space: nowrap;
   }
 }
+
+@media (max-width: 700px) {
+  .blocklists-table-wrap {
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .blocklists-table {
+    min-width: 620px;
+  }
+
+  .blocklists-table th.col-format,
+  .blocklists-table td.col-format {
+    display: none;
+  }
+
+  .blocklists-table .col-source {
+    max-width: 340px;
+  }
+}
+
+@media (max-width: 700px) {
+  .page-blocklists {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .blocklists-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .blocklists-panel,
+  .whitelist-panel {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 260px;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .blocklists-table-wrap,
+  .whitelist-table-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-height: 150px;
+    max-height: 220px;
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 6px 6px;
+  }
+
+  .blocklists-table {
+    width: 720px;
+    min-width: 720px;
+    table-layout: fixed;
+  }
+
+  .whitelist-table {
+    width: 520px;
+    min-width: 520px;
+    table-layout: fixed;
+  }
+
+  .blocklists-table th.col-source,
+  .blocklists-table td.col-source {
+    width: 360px;
+    max-width: 360px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .blocklists-table th.col-update-status,
+  .blocklists-table td.col-update-status {
+    width: 150px;
+  }
+
+  .blocklists-table th.col-toggle,
+  .blocklists-table td.col-toggle {
+    width: 120px;
+  }
+
+  .blocklists-table th.col-remove,
+  .blocklists-table td.col-remove {
+    width: 60px;
+  }
+
+  .blocklists-table th.col-format,
+  .blocklists-table td.col-format {
+    display: none;
+  }
+
+  .lower-management-row {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: none;
+    gap: 8px;
+  }
+
+  .controls-column {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: auto;
+  }
+
+  .panel-actions {
+    flex: 0 0 auto;
+    padding: 6px 8px;
+  }
+
+  .panel-actions-form,
+  .add-entry-form {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .add-entry-form {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .entry-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .add-entry-form .action-btn {
+    width: 100%;
+  }
+
+  .page-actions-global {
+    width: 100%;
+  }
+
+  .apply-config-form .action-btn-primary {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .page {
+    width: 100%;
+    max-width: 100%;
+    padding: 6px;
+    overflow-x: hidden;
+  }
+
+  .page-blocklists {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .box,
+  .blocklists-layout,
+  .blocklists-panel,
+  .whitelist-panel,
+  .controls-column,
+  .lower-management-row {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .blocklists-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .blocklists-panel,
+  .whitelist-panel {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .blocklists-table-wrap,
+  .whitelist-table-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    max-height: 240px;
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 6px 6px;
+  }
+
+  .blocklists-table {
+    width: max-content;
+    min-width: 560px;
+    table-layout: fixed;
+  }
+
+  .whitelist-table {
+    width: max-content;
+    min-width: 460px;
+    table-layout: fixed;
+  }
+
+  .blocklists-table th.col-source,
+  .blocklists-table td.col-source {
+    width: 300px;
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .blocklists-table th.col-update-status,
+  .blocklists-table td.col-update-status {
+    width: 130px;
+  }
+
+  .blocklists-table th.col-toggle,
+  .blocklists-table td.col-toggle {
+    width: 105px;
+  }
+
+  .blocklists-table th.col-remove,
+  .blocklists-table td.col-remove {
+    width: 48px;
+  }
+
+  .blocklists-table th.col-format,
+  .blocklists-table td.col-format {
+    display: none;
+  }
+
+  .panel-actions,
+  .panel-actions-form,
+  .add-entry-form,
+  .page-actions-global,
+  .apply-config-form {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .panel-actions {
+    padding: 6px 8px;
+  }
+
+  .add-entry-form {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .entry-input,
+  .action-btn,
+  .apply-config-form .action-btn-primary {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .safesearch-row {
+    grid-template-columns: 1fr;
+    row-gap: 4px;
+  }
+
+  .safesearch-row .value {
+    text-align: left;
+  }
+
+  .footer {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
