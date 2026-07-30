@@ -1,82 +1,49 @@
+
 # SafeConnect-Pi
 
-## A Local DNS Filtering and Monitoring System for Child Online Safety
+## Local-First DNS Filtering and Monitoring for Home Network Safety
 
-SafeConnect-Pi is a prototype local-first DNS filtering and monitoring system developed for an academic cybersecurity project. It is designed to demonstrate how a Raspberry Pi or Linux server can provide DNS-based filtering, local activity monitoring, and privacy-preserving dashboard visibility for home networks.
+SafeConnect-Pi is a Raspberry Pi/Linux-based DNS filtering and monitoring prototype.
 
-The system operates as a local-first DNS gateway using `dnsmasq`, combining content filtering, malicious domain blocking, SafeSearch enforcement, monitoring, and a local web dashboard — all without sending browsing activity or analytics to external cloud services.
+It uses `dnsmasq` as a local DNS resolver, Python for blocklist generation and DNS log parsing, SQLite for local event storage, and a Flask dashboard for monitoring and management.
 
-SafeConnect-Pi was developed as part of an Open University TM470 final-year computing and IT project focused on practical cybersecurity implementation, network services, and secure systems design.
-
----
-
-# Project Goals
-
-SafeConnect-Pi was designed to address several common issues with existing parental-control and DNS-filtering systems:
-
-- cloud dependency and privacy concerns
-- lack of transparency in filtering decisions
-- limited educational feedback
-- overly complex enterprise-focused tools
-- subscription-based filtering services
-- limited visibility into local network DNS activity
-
-The project aims to provide a transparent, locally controlled, and educational alternative suitable for home deployment on low-cost hardware such as the Raspberry Pi.
+The system is designed for local-first home deployment: DNS activity is processed and stored locally, with no cloud analytics, no external telemetry, and no third-party browsing-history upload.
 
 ---
 
-# Core Features
+# Features
 
-## DNS Filtering and Protection
-
-- DNS-based filtering using `dnsmasq`
-- Local-first filtering architecture
-- Malware, phishing, adult-content, tracking, gambling, piracy, and social-media protection categories
-- SafeSearch enforcement for supported platforms
-- Filtering and Monitoring operational modes
-- Whitelist support
-- Dynamic blocklist management
+- Local DNS filtering using `dnsmasq`
+- Raspberry Pi home-network deployment
+- Filtering mode and Monitoring mode
+- Blocklist and whitelist management
 - Automatic blocklist updates
+- Google SafeSearch enforcement
+- YouTube Restricted Mode enforcement
+- IPv4 and IPv6 block responses
+- SQLite DNS activity logging
+- Flask dashboard
+- Active device view
+- Recent DNS activity
+- Recent blocked activity
+- Top requested and blocked domains
+- Blocked-category indicators
+- Dashboard authentication and session timeout
+- DNS noise filtering and summary normalisation
+- systemd services and timers
+- dnsmasq log rotation
+- SQLite database cleanup
 
 ---
 
-## Monitoring and Dashboard
+# Operating Modes
 
-Local Flask-based dashboard providing:
+| Mode | Behaviour |
+|---|---|
+| Filtering | Matching domains are blocked by returning neutral DNS responses such as `0.0.0.0` or `::`. |
+| Monitoring | Matching domains are logged as `would_block`, but the DNS request is allowed to resolve normally. |
 
-- recent DNS activity
-- blocked DNS activity
-- top requested domains
-- active device monitoring
-- blocked domain categorisation
-- filtering status visibility
-- deployment/update status
-- DNS activity reset controls
-- noise filtering for dashboard readability
-
----
-
-## Security Features
-
-- local authentication system
-- protected dashboard/API routes
-- session timeout handling
-- security response headers
-- configuration validation before deployment
-- dnsmasq configuration testing prior to restart
-
----
-
-## Privacy and Transparency
-
-SafeConnect-Pi was intentionally designed to prioritise local control and transparency:
-
-- all logs stored locally
-- no cloud analytics
-- no external telemetry
-- no third-party user tracking
-- transparent filtering logic
-- visible blocked-domain explanations
+Monitoring mode is useful during setup because it allows filtering impact to be reviewed before enforcement.
 
 ---
 
@@ -84,39 +51,60 @@ SafeConnect-Pi was intentionally designed to prioritise local control and transp
 
 | Component | Technology |
 |---|---|
-| Hardware Target | Raspberry Pi 4/5 2GB RAM recommended as a minimum |
-    Raspberry Pi 3 may be suitable for reduced or experimental deployments |
-    Raspberry Pi Zero-class boards are not recommended for the full SafeConnect-Pi feature set |
-| DNS Filtering | dnsmasq |
+| Hardware | Raspberry Pi 4/5 recommended |
+| OS | Ubuntu Server LTS |
+| DNS | dnsmasq |
 | Backend | Python 3 |
 | Dashboard | Flask |
-| Frontend | HTML / CSS / JavaScript |
+| Frontend | HTML, CSS, JavaScript |
 | Database | SQLite3 |
 | Automation | systemd services and timers |
-| Operating System | Ubuntu Server LTS |
-| Blocklists | hagezi, StevenBlack, oisd, URLHaus, PhishTank and others |
+| Log management | logrotate |
+| Blocklists | HaGeZi DNS blocklists |
+
+Raspberry Pi Zero-class boards are not recommended for the full dashboard, parser and blocklist-management workflow.
 
 ---
 
-# Current System Features
+# Final Tested Blocklist Configuration
 
-The current prototype includes:
+The final Raspberry Pi deployment used a stable family-focused set of lists.
 
-- dnsmasq live filtering integration
-- Flask dashboard
-- SQLite DNS event logging
-- SafeSearch enforcement
-- filtering and monitoring modes
-- blocklist management interface
-- whitelist management
-- automated blocklist updating
-- DNS log parsing automation
-- active device detection
-- multi-client testing
-- dashboard metric filtering
-- noise reduction system
-- deployment status tracking
-- session authentication and timeout protection
+## Enabled
+
+```text
+pro.txt
+fake.txt
+anti.piracy.txt
+gambling.txt
+````
+
+## Disabled
+
+```text
+hoster.txt
+tif.txt
+```
+
+In the tested Raspberry Pi deployment, the final active configuration produced approximately 258,640 blocked domains.
+
+The large `tif.txt` threat feed was tested and increased the active blocklist to over 2.3 million domains, but this caused memory pressure on the Raspberry Pi when the parser loaded the metadata map. It was disabled in the final configuration to prioritise stability.
+
+---
+
+# Blocked Category Indicators
+
+Dashboard blocked-domain categories are source-level indicators:
+
+| Category | Meaning                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------ |
+| General  | Broad protection, including ads, tracking, telemetry and privacy-related domains           |
+| Scam     | Fake, scam or misleading domains                                                           |
+| Piracy   | Piracy or illegal streaming-related domains                                                |
+| Gambling | Gambling-related domains                                                                   |
+| Threat   | Supported by the code, but the large threat feed is disabled in the final Pi configuration |
+
+These are not intended to be perfect forensic classifications of every individual domain.
 
 ---
 
@@ -133,7 +121,9 @@ SafeConnect-Pi/
 ├── scripts/
 │   ├── parse_dnsmasq_log.py
 │   ├── auto_update_blocklists.py
-│   └── suggest_noise_domains.py
+│   ├── suggest_noise_domains.py
+│   └── maintenance/
+│       └── cleanup_dns_db.py
 │
 ├── static/
 │   ├── css/
@@ -142,13 +132,17 @@ SafeConnect-Pi/
 ├── templates/
 │
 ├── blocklists/
+│   ├── sources.json          # local runtime file, not committed
+│   ├── whitelist.json        # local runtime file, not committed
+│   └── generated/            # generated dnsmasq files, not committed
 │
 ├── data/
-│
-├── logs/
-│
-├── server_configs/
-│   └── dnsmasq_example/
+│   ├── auth.json             # local sensitive file, not committed
+│   ├── dns_logs.db           # local SQLite database, not committed
+│   ├── noise_patterns.json   # local dashboard tuning, not committed
+│   ├── safesearch_state.json
+│   ├── system_mode.json
+│   └── device_aliases.json   # optional local aliases, not committed
 │
 ├── requirements.txt
 ├── README.md
@@ -157,167 +151,776 @@ SafeConnect-Pi/
 
 ---
 
-# Installation (Development Environment)
+# Raspberry Pi Deployment Guide
 
-## Clone the repository
+The tested deployment used Ubuntu Server LTS on a Raspberry Pi connected by Ethernet to the home router.
+
+Use placeholders below:
+
+```text
+<PI_LAN_IP>       Raspberry Pi LAN IP address
+<HOME_SUBNET>     Home subnet, for example 192.168.0.0/24
+<PROJECT_PATH>    Path to the cloned repository
+<USERNAME>        Linux user running the project
+```
+
+Example project path:
+
+```text
+/home/<USERNAME>/TM470_SafeConnect-Pi
+```
+
+---
+
+## 1. Install packages
 
 ```bash
+sudo apt update
+sudo apt install -y git python3-venv python3-pip dnsmasq sqlite3 curl dnsutils logrotate
+```
+
+Optional diagnostics:
+
+```bash
+sudo apt install -y tcpdump arp-scan nmap
+```
+
+---
+
+## 2. Clone the repository
+
+```bash
+cd ~
 git clone https://github.com/JlexLAN/TM470_SafeConnect-Pi.git
 cd TM470_SafeConnect-Pi
+git branch
 ```
+
+Use the `main` branch for deployment.
 
 ---
 
-## Create Python virtual environment
+## 3. Create Python environment
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
----
-
-## Install dependencies
-
-```bash
+python3 -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Check:
+
+```bash
+which python
+python --version
+```
+
 ---
 
-## Create required local configuration files
+## 4. Create required local directories
 
+```bash
+mkdir -p data
+mkdir -p blocklists/generated
+```
 
-Create required local runtime files:
+---
+
+## 5. Create local runtime files
+
+These files are intentionally not committed to GitHub.
+
+### `data/system_mode.json`
+
+```bash
+cat > data/system_mode.json <<'EOF'
+{
+  "mode": "filtering"
+}
+EOF
+```
+
+### `data/safesearch_state.json`
+
+```bash
+cat > data/safesearch_state.json <<'EOF'
+{
+  "enabled": true,
+  "google": {
+    "enabled": true
+  },
+  "youtube": {
+    "enabled": true,
+    "level": "moderate"
+  },
+  "updated_at": null
+}
+EOF
+```
+
+### `data/noise_patterns.json`
 
 ```bash
 cp data/noise_patterns.example.json data/noise_patterns.json
 ```
 
-The authentication file must be created manually for protected dashboard access:
-
-data/auth.json
-
----
-
-## Run the Flask dashboard
+### `blocklists/whitelist.json`
 
 ```bash
-python3 app/app.py
+cat > blocklists/whitelist.json <<'EOF'
+[]
+EOF
 ```
 
-Dashboard will typically be available at:
+### `blocklists/sources.json`
 
-```text
-http://<server-ip>:5000
+```bash
+cat > blocklists/sources.json <<'EOF'
+[
+  {
+    "id": "hagezi-pro",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/dnsmasq/pro.txt",
+    "format": "dnsmasq",
+    "enabled": true,
+    "pending_update": true
+  },
+  {
+    "id": "hagezi-fake",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/dnsmasq/fake.txt",
+    "format": "dnsmasq",
+    "enabled": true,
+    "pending_update": true
+  },
+  {
+    "id": "hagezi-anti-piracy",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/dnsmasq/anti.piracy.txt",
+    "format": "dnsmasq",
+    "enabled": true,
+    "pending_update": true
+  },
+  {
+    "id": "hagezi-gambling",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/dnsmasq/gambling.txt",
+    "format": "dnsmasq",
+    "enabled": true,
+    "pending_update": true
+  },
+  {
+    "id": "hagezi-hoster",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/dnsmasq/hoster.txt",
+    "format": "dnsmasq",
+    "enabled": false,
+    "pending_update": false
+  },
+  {
+    "id": "hagezi-tif",
+    "source": "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/dnsmasq/tif.txt",
+    "format": "dnsmasq",
+    "enabled": false,
+    "pending_update": false
+  }
+]
+EOF
+```
+
+Validate:
+
+```bash
+python3 -m json.tool data/system_mode.json
+python3 -m json.tool data/safesearch_state.json
+python3 -m json.tool blocklists/sources.json
+python3 -m json.tool blocklists/whitelist.json
 ```
 
 ---
 
-# dnsmasq Integration
+# Dashboard Authentication
 
-SafeConnect-Pi integrates with `dnsmasq` using generated configuration files.
-
-Typical deployment includes:
+Create:
 
 ```text
-/etc/dnsmasq.d/safeconnect_blocklist.conf
-/etc/dnsmasq.d/safeconnect_safesearch.conf
+data/auth.json
 ```
 
-Before restarting dnsmasq:
+Generate a password hash:
+
+```bash
+python3 - <<'PY'
+from werkzeug.security import generate_password_hash
+
+username = "Safe_admin"
+password = input("Enter dashboard password: ")
+
+print()
+print("{")
+print(f'  "username": "{username}",')
+print(f'  "password_hash": "{generate_password_hash(password)}"')
+print("}")
+PY
+```
+
+Copy the generated JSON into:
+
+```bash
+nano data/auth.json
+chmod 600 data/auth.json
+```
+
+Expected format:
+
+```json
+{
+  "username": "Safe_admin",
+  "password_hash": "scrypt:..."
+}
+```
+
+---
+
+# dnsmasq Configuration
+
+Ubuntu Server may already use `systemd-resolved` on port 53.
+
+Check:
+
+```bash
+sudo ss -ltnup | grep ':53'
+```
+
+If `systemd-resolved` is using port 53, edit:
+
+```bash
+sudo nano /etc/systemd/resolved.conf
+```
+
+Set:
+
+```text
+DNSStubListener=no
+```
+
+Restart:
+
+```bash
+sudo systemctl restart systemd-resolved
+```
+
+If required, replace `/etc/resolv.conf` with upstream DNS servers:
+
+```bash
+sudo rm -f /etc/resolv.conf
+sudo nano /etc/resolv.conf
+```
+
+Example:
+
+```text
+nameserver 1.1.1.1
+nameserver 8.8.8.8
+```
+
+Use your preferred or ISP-provided upstream DNS servers.
+
+---
+
+## Create SafeConnect-Pi dnsmasq config
+
+Create:
+
+```bash
+sudo nano /etc/dnsmasq.d/safeconnect-base.conf
+```
+
+Example:
+
+```conf
+# SafeConnect-Pi baseline dnsmasq configuration
+
+interface=eth0
+bind-interfaces
+
+no-resolv
+server=1.1.1.1
+server=8.8.8.8
+
+log-queries
+log-facility=/var/log/dnsmasq.log
+
+local-service
+
+conf-file=<PROJECT_PATH>/blocklists/generated/safeconnect_blocklist.conf
+```
+
+Create an empty generated config before first start:
+
+```bash
+touch <PROJECT_PATH>/blocklists/generated/safeconnect_blocklist.conf
+```
+
+Test:
 
 ```bash
 sudo dnsmasq --test
+sudo systemctl restart dnsmasq
+systemctl status dnsmasq --no-pager -l
 ```
 
-Then restart:
+Test DNS:
 
 ```bash
+dig @127.0.0.1 google.com
+dig @<PI_LAN_IP> google.com
+```
+
+---
+
+# Restricted Sudoers
+
+The updater needs to copy generated dnsmasq files and restart dnsmasq. To avoid running the full updater as root, add restricted sudoers entries.
+
+Create:
+
+```bash
+sudo visudo -f /etc/sudoers.d/safeconnect-pi
+```
+
+Add, replacing `<USERNAME>` and `<PROJECT_PATH>`:
+
+```text
+<USERNAME> ALL=(root) NOPASSWD: /usr/bin/cp <PROJECT_PATH>/blocklists/generated/safeconnect_blocklist.conf /etc/dnsmasq.d/safeconnect_blocklist.conf
+<USERNAME> ALL=(root) NOPASSWD: /usr/bin/cp <PROJECT_PATH>/blocklists/generated/safeconnect_safesearch.conf /etc/dnsmasq.d/safeconnect_safesearch.conf
+<USERNAME> ALL=(root) NOPASSWD: /usr/sbin/dnsmasq --test
+<USERNAME> ALL=(root) NOPASSWD: /usr/bin/systemctl restart dnsmasq
+```
+
+Set permissions:
+
+```bash
+sudo chmod 440 /etc/sudoers.d/safeconnect-pi
+```
+
+Test:
+
+```bash
+sudo -n dnsmasq --test
+```
+
+---
+
+# Generate and Deploy Blocklists
+
+From the project directory:
+
+```bash
+cd <PROJECT_PATH>
+source venv/bin/activate
+python3 scripts/auto_update_blocklists.py
+```
+
+After a successful run, check:
+
+```bash
+cat data/deployment_status.json
+ls -lh blocklists/generated/
+```
+
+---
+
+# systemd Services and Timers
+
+## Dashboard service
+
+Create:
+
+```bash
+sudo nano /etc/systemd/system/safeconnect-dashboard.service
+```
+
+```ini
+[Unit]
+Description=SafeConnect-Pi Flask dashboard
+After=network-online.target dnsmasq.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=<USERNAME>
+WorkingDirectory=<PROJECT_PATH>
+Environment=SAFECONNECT_SECRET_KEY=replace-this-with-a-long-random-secret
+ExecStart=<PROJECT_PATH>/venv/bin/python <PROJECT_PATH>/app/app.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now safeconnect-dashboard.service
+systemctl status safeconnect-dashboard.service --no-pager -l
+```
+
+Dashboard:
+
+```text
+http://<PI_LAN_IP>:5000
+```
+
+---
+
+## Parser service and timer
+
+Create:
+
+```bash
+sudo nano /etc/systemd/system/safeconnect-parser.service
+```
+
+```ini
+[Unit]
+Description=SafeConnect-Pi DNS log parser
+After=dnsmasq.service
+Requires=dnsmasq.service
+
+[Service]
+Type=oneshot
+User=<USERNAME>
+WorkingDirectory=<PROJECT_PATH>
+ExecStartPre=+/usr/bin/chmod 644 /var/log/dnsmasq.log
+ExecStart=<PROJECT_PATH>/venv/bin/python <PROJECT_PATH>/scripts/parse_dnsmasq_log.py
+```
+
+Create:
+
+```bash
+sudo nano /etc/systemd/system/safeconnect-parser.timer
+```
+
+```ini
+[Unit]
+Description=Run SafeConnect-Pi DNS parser every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+Unit=safeconnect-parser.service
+
+[Install]
+WantedBy=timers.target
+```
+
+Enable:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now safeconnect-parser.timer
+```
+
+---
+
+## Blocklist update service and timer
+
+Create:
+
+```bash
+sudo nano /etc/systemd/system/safeconnect-blocklist-update.service
+```
+
+```ini
+[Unit]
+Description=SafeConnect-Pi blocklist update
+After=network-online.target dnsmasq.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=<USERNAME>
+WorkingDirectory=<PROJECT_PATH>
+ExecStart=<PROJECT_PATH>/venv/bin/python <PROJECT_PATH>/scripts/auto_update_blocklists.py
+```
+
+Create:
+
+```bash
+sudo nano /etc/systemd/system/safeconnect-blocklist-update.timer
+```
+
+```ini
+[Unit]
+Description=Run SafeConnect-Pi blocklist update daily
+
+[Timer]
+OnBootSec=10min
+OnCalendar=daily
+Persistent=true
+Unit=safeconnect-blocklist-update.service
+
+[Install]
+WantedBy=timers.target
+```
+
+Enable:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now safeconnect-blocklist-update.timer
+```
+
+---
+
+## Database cleanup service and timer
+
+Create:
+
+```bash
+sudo nano /etc/systemd/system/safeconnect-db-cleanup.service
+```
+
+```ini
+[Unit]
+Description=SafeConnect-Pi DNS database cleanup
+
+[Service]
+Type=oneshot
+User=<USERNAME>
+WorkingDirectory=<PROJECT_PATH>
+ExecStart=<PROJECT_PATH>/venv/bin/python <PROJECT_PATH>/scripts/maintenance/cleanup_dns_db.py
+```
+
+Create:
+
+```bash
+sudo nano /etc/systemd/system/safeconnect-db-cleanup.timer
+```
+
+```ini
+[Unit]
+Description=Run SafeConnect-Pi DNS database cleanup daily
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=safeconnect-db-cleanup.service
+
+[Install]
+WantedBy=timers.target
+```
+
+Enable:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now safeconnect-db-cleanup.timer
+```
+
+---
+
+# dnsmasq Log Rotation
+
+Create:
+
+```bash
+sudo nano /etc/logrotate.d/safeconnect-dnsmasq
+```
+
+Add:
+
+```conf
+/var/log/dnsmasq.log {
+    daily
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su root root
+}
+```
+
+Test:
+
+```bash
+sudo logrotate -d /etc/logrotate.d/safeconnect-dnsmasq
+```
+
+---
+
+# Optional Local Hostname
+
+To access the dashboard as:
+
+```text
+http://safeconnect-pi:5000
+```
+
+create:
+
+```bash
+sudo nano /etc/dnsmasq.d/safeconnect-local-name.conf
+```
+
+Add:
+
+```conf
+host-record=safeconnect-pi,<PI_LAN_IP>
+```
+
+Then:
+
+```bash
+sudo dnsmasq --test
 sudo systemctl restart dnsmasq
 ```
 
-Example configurations are provided in:
+From a client using SafeConnect-Pi DNS:
 
-```text
-server_configs/dnsmasq_example/
+```bash
+nslookup safeconnect-pi
 ```
 
 ---
 
-# Automated Services
+# Router Configuration
 
-The project supports automation using systemd services and timers.
+To use SafeConnect-Pi for the whole home network, configure the router DHCP settings to advertise the Pi as the DNS server:
 
-Current automation includes:
+```text
+Router DHCP DNS server: <PI_LAN_IP>
+```
 
-- DNS log parsing
-- automatic blocklist updating
+Renew the DHCP lease on client devices.
+
+On Windows:
+
+```powershell
+ipconfig /release
+ipconfig /renew
+ipconfig /flushdns
+ipconfig /all
+```
+
+Confirm the DNS server is `<PI_LAN_IP>`.
 
 ---
 
-# Testing
+# Validation Tests
 
-Testing performed during development included:
+## Allowed domain
 
-- multi-client DNS filtering validation
-- Ubuntu and Windows client testing
-- SafeSearch enforcement testing
-- blocked-domain validation
-- dashboard authentication testing
-- session timeout testing
-- duplicate-event handling
-- dashboard consistency validation
-- DNS noise filtering validation
-- security header validation
+```bash
+dig @<PI_LAN_IP> open.ac.uk
+```
 
-Testing was performed in isolated local environments in accordance with Open University ethical guidelines.
+Expected: normal DNS response.
+
+## Blocked domain
+
+```bash
+dig @<PI_LAN_IP> 0--0.info
+```
+
+Expected:
+
+```text
+0.0.0.0
+```
+
+## IPv6 blocked response
+
+```bash
+dig @<PI_LAN_IP> AAAA 0--0.info
+```
+
+Expected:
+
+```text
+::
+```
+
+## Google SafeSearch
+
+```bash
+dig @<PI_LAN_IP> google.com
+```
+
+Expected:
+
+```text
+216.239.38.120
+```
+
+## YouTube Restricted Mode
+
+```bash
+dig @<PI_LAN_IP> youtube.com
+dig @<PI_LAN_IP> www.youtube.com
+```
+
+Expected:
+
+```text
+216.239.38.119
+```
+
+## Parser check
+
+```bash
+sudo systemctl start safeconnect-parser.service
+systemctl status safeconnect-parser.service --no-pager -l
+```
+
+## Recent database rows
+
+```bash
+sqlite3 data/dns_logs.db "SELECT timestamp, client_ip, domain, action, block_category, block_source FROM dns_events ORDER BY id DESC LIMIT 10;"
+```
+
+---
+
+# Final Service Check
+
+```bash
+systemctl status dnsmasq --no-pager -l
+systemctl status safeconnect-dashboard.service --no-pager -l
+systemctl status safeconnect-parser.timer --no-pager -l
+systemctl status safeconnect-blocklist-update.timer --no-pager -l
+systemctl status safeconnect-db-cleanup.timer --no-pager -l
+systemctl list-timers | grep safeconnect
+```
 
 ---
 
 # Known Limitations
 
-Current limitations include:
-
-- browser and OS DNS caching may delay SafeSearch changes
-- IPv6 DNS behaviour may bypass filtering if not properly configured
-- blocklist updates currently regenerate full configurations
-- dashboard noise filtering still requires manual review of suggested domains
-- no full DNS-over-HTTPS blocking implementation yet
-
-These areas are planned as future enhancements.
+* Browser and operating-system DNS caching can delay visible SafeSearch changes.
+* Browser DNS-over-HTTPS may bypass local DNS filtering unless managed separately.
+* Unmanaged IPv6 DNS can bypass filtering if the router advertises external IPv6 DNS servers.
+* The Raspberry Pi becomes a single DNS dependency if no fallback DNS is configured.
+* Very large blocklists can exceed Raspberry Pi/parser memory limits.
+* Blocked categories are source-level indicators, not exact per-domain classifications.
+* Exact-domain dashboard noise filtering does not scale perfectly on busy home networks.
+* The dashboard is primarily desktop-oriented, although mobile browser use is supported.
 
 ---
 
 # Future Enhancements
 
-Planned or proposed future improvements include:
+Possible future work includes:
 
-- Raspberry Pi hardware deployment
-- firewall-based DNS bypass prevention
-- DNS-over-HTTPS detection/blocking
-- Unbound recursive DNS integration
-- hardware watchdog integration
-- improved noise auto-classification
-- faster incremental configuration updates
-- enhanced reporting and analytics
-- optional parental notification features
-
----
-
-# Academic Context
-
-This project was developed as part of the Open University TM470 Computing and IT project module.
-
-The project focuses on:
-
-- cybersecurity implementation
-- DNS security concepts
-- secure systems design
-- network services
-- local-first privacy design
-- software integration
-- operational testing and evaluation
+* firewall rules to prevent DNS bypass
+* DNS-over-HTTPS detection or blocking
+* Unbound recursive DNS integration
+* improved automatic device naming
+* improved domain/service grouping
+* more efficient metadata storage for very large blocklists
+* streaming parser design to reduce RAM usage
+* improved mobile dashboard layout
+* optional reporting/export features
+* hardware watchdog support
 
 ---
 
@@ -331,7 +934,7 @@ At present, this repository is provided for educational and demonstration purpos
 
 # Author
 
-JlexLAN  
-BSc Cyber Security (Open University)
+JlexLAN
 
----
+```
+```
