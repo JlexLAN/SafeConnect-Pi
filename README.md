@@ -114,8 +114,9 @@ These are not intended to be perfect forensic classifications of every individua
 SafeConnect-Pi/
 │
 ├── app/
-│   ├── app.py
-│   ├── blocklist_manager.py
+│   ├── app.py                # Flask dashboard
+│   ├── blocklist_manager.py  # blocklists, whitelist, SafeSearch, safe deployment
+│   ├── common.py             # shared paths, database schema, settings, helpers
 │   └── __init__.py
 │
 ├── scripts/
@@ -131,6 +132,8 @@ SafeConnect-Pi/
 │
 ├── templates/
 │
+├── tests/                    # pytest test suite
+│
 ├── blocklists/
 │   ├── sources.json          # local runtime file, not committed
 │   ├── whitelist.json        # local runtime file, not committed
@@ -142,9 +145,13 @@ SafeConnect-Pi/
 │   ├── noise_patterns.json   # local dashboard tuning, not committed
 │   ├── safesearch_state.json
 │   ├── system_mode.json
+│   ├── settings.json         # optional local settings (home subnets), not committed
+│   ├── secret_key            # created automatically if no key is set, not committed
 │   └── device_aliases.json   # optional local aliases, not committed
 │
+├── wsgi.py                   # gunicorn entry point
 ├── requirements.txt
+├── requirements-dev.txt      # test tools
 ├── README.md
 └── .gitignore
 ```
@@ -167,7 +174,7 @@ Use placeholders below:
 Example project path:
 
 ```text
-/home/<USERNAME>/TM470_SafeConnect-Pi
+/home/<USERNAME>/SafeConnect-Pi
 ```
 
 ---
@@ -176,7 +183,7 @@ Example project path:
 
 ```bash
 sudo apt update
-sudo apt install -y git python3-venv python3-pip dnsmasq sqlite3 curl dnsutils logrotate
+sudo apt install -y git python3-venv python3-pip dnsmasq sqlite3 curl dnsutils logrotate acl
 ```
 
 Optional diagnostics:
@@ -191,8 +198,8 @@ sudo apt install -y tcpdump arp-scan nmap
 
 ```bash
 cd ~
-git clone https://github.com/JlexLAN/TM470_SafeConnect-Pi.git
-cd TM470_SafeConnect-Pi
+git clone https://github.com/JlexLAN/SafeConnect-Pi.git
+cd SafeConnect-Pi
 git branch
 ```
 
@@ -222,6 +229,15 @@ python --version
 ```bash
 mkdir -p data
 mkdir -p blocklists/generated
+```
+
+### Home network subnets (optional)
+
+The dashboard shows devices with private addresses (192.168.x.x, 10.x.x.x, 172.16-31.x.x and IPv6 local addresses) by default, so it works on most home networks without changes. To limit it to your own subnet, create `data/settings.json`:
+
+```bash
+cp data/settings.example.json data/settings.json
+nano data/settings.json   # set "lan_subnets", for example ["<HOME_SUBNET>"]
 ```
 
 ---
@@ -375,6 +391,18 @@ Expected format:
 }
 ```
 
+### Session secret
+
+The dashboard signs its login cookie with a secret key. On first start it creates a random key in `data/secret_key` (readable only by `<USERNAME>`). You can set your own instead with the `SAFECONNECT_SECRET_KEY` environment variable. There is no built-in default key.
+
+### Login protection
+
+* Five failed logins from one address within 15 minutes block further attempts from that address for the rest of the 15 minutes.
+* Every form and dashboard action carries a CSRF token, so other websites cannot make changes through a logged-in browser.
+* Sessions end after 15 minutes without activity.
+
+The dashboard is served over plain HTTP on the home network. To use HTTPS, add `--certfile` and `--keyfile` to the gunicorn command (a self-signed certificate is fine for home use) and set `Environment=SAFECONNECT_HTTPS=1` in the dashboard service.
+
 ---
 
 # dnsmasq Configuration
@@ -443,19 +471,19 @@ no-resolv
 server=1.1.1.1
 server=8.8.8.8
 
-log-queries
+# Do not forward lookups for private addresses or plain names upstream
+domain-needed
+bogus-priv
+
+# "extra" adds a serial number to every log line, so the parser can match
+# each answer to the exact query and device that asked for it
+log-queries=extra
 log-facility=/var/log/dnsmasq.log
 
 local-service
-
-conf-file=<PROJECT_PATH>/blocklists/generated/safeconnect_blocklist.conf
 ```
 
-Create an empty generated config before first start:
-
-```bash
-touch <PROJECT_PATH>/blocklists/generated/safeconnect_blocklist.conf
-```
+The generated blocklist and SafeSearch files are installed into `/etc/dnsmasq.d/` by SafeConnect-Pi, and Ubuntu's dnsmasq loads everything in that folder. Do not also point `conf-file=` at the files in `blocklists/generated/`, or the blocklist is loaded twice.
 
 Test:
 
@@ -505,6 +533,20 @@ Test:
 sudo -n dnsmasq --test
 ```
 
+### How deployment stays safe
+
+When a configuration is applied (from the dashboard or the daily timer), SafeConnect-Pi:
+
+1. Syntax-checks each new file on its own, without root.
+2. Copies the files into `/etc/dnsmasq.d/` and runs `dnsmasq --test` on the full configuration.
+3. Restarts dnsmasq only if the test passes. If any step fails, the last configuration that worked is copied back, so a reboot never starts dnsmasq with a broken file.
+
+The dashboard and the timer share a lock file (`data/.deploy.lock`), so they never write the same files at the same time.
+
+### Security note
+
+The files copied into `/etc/dnsmasq.d/` are written by `<USERNAME>`, and dnsmasq reads its configuration as root. Anyone who can run commands as `<USERNAME>` can therefore change the dnsmasq configuration. Use a dedicated account for SafeConnect-Pi, keep the dashboard on your home network only, and use a strong dashboard password.
+
 ---
 
 # Generate and Deploy Blocklists
@@ -546,8 +588,7 @@ Wants=network-online.target
 Type=simple
 User=<USERNAME>
 WorkingDirectory=<PROJECT_PATH>
-Environment=SAFECONNECT_SECRET_KEY=replace-this-with-a-long-random-secret
-ExecStart=<PROJECT_PATH>/venv/bin/python <PROJECT_PATH>/app/app.py
+ExecStart=<PROJECT_PATH>/venv/bin/gunicorn --workers 1 --threads 4 --bind 0.0.0.0:5000 wsgi:app
 Restart=on-failure
 RestartSec=5
 
@@ -589,7 +630,7 @@ Requires=dnsmasq.service
 Type=oneshot
 User=<USERNAME>
 WorkingDirectory=<PROJECT_PATH>
-ExecStartPre=+/usr/bin/chmod 644 /var/log/dnsmasq.log
+ExecStartPre=+/usr/bin/setfacl -m u:<USERNAME>:r /var/log/dnsmasq.log
 ExecStart=<PROJECT_PATH>/venv/bin/python <PROJECT_PATH>/scripts/parse_dnsmasq_log.py
 ```
 
@@ -853,6 +894,20 @@ Expected:
 216.239.38.120
 ```
 
+IPv6 lookups must also be answered locally, otherwise IPv6 devices bypass SafeSearch:
+
+```bash
+dig @<PI_LAN_IP> AAAA www.google.com
+```
+
+Expected: Google's SafeSearch IPv6 address (or `::`), not a normal Google address. Other Google services keep working because only the exact search hostnames are redirected:
+
+```bash
+dig @<PI_LAN_IP> mail.google.com
+```
+
+Expected: normal DNS response.
+
 ## YouTube Restricted Mode
 
 ```bash
@@ -881,6 +936,21 @@ sqlite3 data/dns_logs.db "SELECT timestamp, client_ip, domain, action, block_cat
 
 ---
 
+# Running the Tests
+
+The test suite runs on any Linux or macOS machine with Python 3.10 or newer; it does not need a Raspberry Pi. Tests that run dnsmasq's syntax check are skipped if dnsmasq is not installed.
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The same tests run on GitHub Actions for every push and pull request.
+
+---
+
 # Final Service Check
 
 ```bash
@@ -897,6 +967,8 @@ systemctl list-timers | grep safeconnect
 # Known Limitations
 
 * Browser and operating-system DNS caching can delay visible SafeSearch changes.
+* SafeSearch is enforced for google.com, google.es and google.co.uk and for YouTube. Other Google country domains and other search engines are not covered.
+* SafeSearch stays active in Monitoring mode; Monitoring mode only affects the blocklists.
 * Browser DNS-over-HTTPS may bypass local DNS filtering unless managed separately.
 * Unmanaged IPv6 DNS can bypass filtering if the router advertises external IPv6 DNS servers.
 * The Raspberry Pi becomes a single DNS dependency if no fallback DNS is configured.
