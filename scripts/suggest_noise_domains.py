@@ -75,8 +75,9 @@ def save_noise_patterns(patterns):
 
 
 def is_already_noise(domain, noise_patterns):
+    """Same rule as the dashboard: the pattern itself or any of its subdomains."""
     domain = domain.lower()
-    return any(pattern in domain for pattern in noise_patterns)
+    return any(domain == p or domain.endswith("." + p) for p in noise_patterns)
 
 
 def is_meaningful_domain(domain):
