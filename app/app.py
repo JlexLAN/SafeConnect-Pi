@@ -1,57 +1,97 @@
-from flask import Flask, jsonify, render_template, g
-from flask import request, redirect, url_for, flash, session
-from pathlib import Path
-from functools import wraps
-from werkzeug.security import check_password_hash
-from blocklist_manager import (
-    load_blocklist_sources, 
-    load_whitelist_entries,
-    toggle_whitelist_entry,
-    toggle_blocklist_entry,
-    remove_whitelist_entry,
-    remove_blocklist_entry,
-    add_whitelist_entry,
-    add_blocklist_entry,
-    apply_blocklist_configuration,
-    write_deployment_status,
-    read_deployment_status,
-    deploy_current_mode_configuration,
-    load_safesearch_state,
-    save_safesearch_state,
-    clear_blocklist_pending_updates
-)
-import sqlite3
-import json
-import os
+"""
+SafeConnect-Pi Flask dashboard.
+
+Run with gunicorn (recommended):
+    gunicorn --workers 1 --threads 4 --bind 0.0.0.0:5000 wsgi:app
+
+or for development:
+    python -m app.app
+"""
+from __future__ import annotations
+
 import copy
-from datetime import datetime, timedelta, timezone
+import hmac
+import logging
+import os
+import secrets
 import socket
+import sys
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from functools import wraps
+from pathlib import Path
 
-
-DB_PATH = os.environ.get("SAFECONNECT_DB", "data/dns_logs.db")
-
-app = Flask(
-    __name__,
-    template_folder="../templates",
-    static_folder="../static"
+from flask import (
+    Flask,
+    abort,
+    flash,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
 )
-app.secret_key = os.environ.get("SAFECONNECT_SECRET_KEY", "safeconnect-dev-key")
-#secret = os.environ.get("SAFECONNECT_SECRET_KEY")
-#if not secret:
-#    raise RuntimeError("SAFECONNECT_SECRET_KEY environment variable is not set")
-#app.secret_key = secret
+from werkzeug.security import check_password_hash
 
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# Allow `python app/app.py` as well as `python -m app.app` and `wsgi:app`.
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
-AUTH_PATH = Path("data/auth.json")
+from app.blocklist_manager import (  # noqa: E402
+    add_blocklist_entry,
+    add_whitelist_entry,
+    apply_blocklist_configuration,
+    clear_blocklist_pending_updates,
+    deploy_current_mode_configuration,
+    load_blocklist_sources,
+    load_safesearch_state,
+    load_whitelist_entries,
+    read_deployment_status,
+    remove_blocklist_entry,
+    remove_whitelist_entry,
+    save_safesearch_state,
+    toggle_blocklist_entry,
+    toggle_whitelist_entry,
+    write_deployment_status,
+)
+from app.common import (  # noqa: E402
+    DATA_DIR,
+    DB_PATH,
+    VALID_SYSTEM_MODES,
+    connect_db,
+    get_lan_networks,
+    init_db,
+    is_lan_client,
+    load_system_mode,
+    read_json,
+    save_system_mode,
+    to_iso,
+    write_json_atomic,
+)
+
+log = logging.getLogger(__name__)
+
+AUTH_PATH = DATA_DIR / "auth.json"
+SECRET_KEY_PATH = DATA_DIR / "secret_key"
+TOP_DOMAINS_RESET_PATH = DATA_DIR / "top_domains_reset.json"
+DEVICE_ALIASES_PATH = DATA_DIR / "device_aliases.json"
+NOISE_PATTERNS_PATH = DATA_DIR / "noise_patterns.json"
+
 SESSION_TIMEOUT = timedelta(minutes=15)
-SYSTEM_MODE_PATH = Path("data/system_mode.json")
-DEFAULT_SYSTEM_MODE = "filtering"
-VALID_SYSTEM_MODES = {"filtering", "monitoring"}
-TOP_DOMAINS_RESET_PATH = Path("data/top_domains_reset.json")
-DEVICE_ALIASES_PATH = Path("data/device_aliases.json")
+DEVICE_ACTIVE_WINDOW_MINUTES = 15
+RECENT_LIMIT = 1000
 
+# Login throttling: after MAX_LOGIN_FAILURES failures from one address within
+# LOGIN_WINDOW, further attempts from that address are refused until the
+# window has passed.
+MAX_LOGIN_FAILURES = 5
+LOGIN_WINDOW = timedelta(minutes=15)
+
+# Polling endpoints do not count as user activity for the session timeout.
 SESSION_ACTIVITY_EXEMPT_ENDPOINTS = {
     "stats",
     "recent",
@@ -59,7 +99,58 @@ SESSION_ACTIVITY_EXEMPT_ENDPOINTS = {
     "top_domains",
     "devices",
     "notices",
+    "get_system_mode",
 }
+
+# Endpoints that return JSON: unauthenticated requests get 401, not a redirect.
+JSON_ENDPOINTS = SESSION_ACTIVITY_EXEMPT_ENDPOINTS | {
+    "update_system_mode",
+    "reset_dns_overview",
+    "reload_noise",
+}
+
+
+# ---------------------------------------------------------------------------
+# App setup
+# ---------------------------------------------------------------------------
+
+def load_secret_key() -> str:
+    """
+    Use SAFECONNECT_SECRET_KEY if set. Otherwise create a random key once and
+    keep it in data/secret_key (readable only by the service user). There is
+    deliberately no built-in default, because a key published in the source
+    code would let anyone forge a logged-in session.
+    """
+    env_key = os.environ.get("SAFECONNECT_SECRET_KEY")
+    if env_key:
+        return env_key
+
+    try:
+        key = SECRET_KEY_PATH.read_text(encoding="utf-8").strip()
+        if key:
+            return key
+    except OSError:
+        pass
+
+    SECRET_KEY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    key = secrets.token_hex(32)
+    fd = os.open(SECRET_KEY_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(key)
+    return key
+
+
+app = Flask(
+    __name__,
+    template_folder=str(BASE_DIR / "templates"),
+    static_folder=str(BASE_DIR / "static"),
+)
+app.secret_key = load_secret_key()
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# Set SAFECONNECT_HTTPS=1 when the dashboard is served over HTTPS.
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SAFECONNECT_HTTPS") == "1"
+
 
 @app.after_request
 def add_security_headers(response):
@@ -69,24 +160,19 @@ def add_security_headers(response):
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "style-src 'self' 'unsafe-inline'; "
-        "script-src 'self' 'unsafe-inline'; "
+        "script-src 'self'; "
         "img-src 'self' data:; "
-        "connect-src 'self'"
+        "connect-src 'self'; "
+        "form-action 'self'; "
+        "frame-ancestors 'none'"
     )
     return response
 
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
-
-        # Safe improvement (does not change behaviour)
-        g.db.execute("PRAGMA journal_mode=WAL;")
-        g.db.execute("PRAGMA synchronous=NORMAL;")
-
+        g.db = connect_db(DB_PATH)
     return g.db
-
 
 
 @app.teardown_appcontext
@@ -95,397 +181,135 @@ def close_db(exception):
     if db is not None:
         db.close()
 
+
+def ensure_database():
+    """Create or upgrade the DNS event database (same schema as the parser)."""
+    conn = connect_db(DB_PATH)
+    try:
+        init_db(conn)
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# CSRF protection
+# ---------------------------------------------------------------------------
+
+def get_csrf_token() -> str:
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return token
+
+
 @app.context_processor
-def inject_user():
+def inject_template_globals():
     return {
-        "logged_in_user": session.get("username")
+        "logged_in_user": session.get("username"),
+        "csrf_token": get_csrf_token,
     }
+
+
+@app.before_request
+def check_csrf():
+    """Every state-changing request must carry the session's CSRF token."""
+    if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return None
+
+    sent = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
+    expected = session.get("csrf_token", "")
+
+    if not expected or not hmac.compare_digest(str(sent), str(expected)):
+        if request.endpoint in JSON_ENDPOINTS:
+            return jsonify({"error": "csrf_failed"}), 400
+        if request.endpoint == "login":
+            return render_template("login.html", error="Your session expired. Please try again."), 400
+        abort(400, description="Invalid or missing CSRF token. Reload the page and try again.")
+
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Sessions and login
+# ---------------------------------------------------------------------------
 
 @app.before_request
 def check_session_timeout():
     if not session.get("logged_in"):
-        return
+        return None
 
     now = datetime.now(timezone.utc)
     last_activity = session.get("last_activity")
 
     if last_activity:
-        last_activity = datetime.fromisoformat(last_activity)
+        try:
+            last = datetime.fromisoformat(last_activity)
+        except ValueError:
+            last = None
 
-        if now - last_activity > SESSION_TIMEOUT:
+        if last is None or now - last > SESSION_TIMEOUT:
             session.clear()
-
-            if request.endpoint in SESSION_ACTIVITY_EXEMPT_ENDPOINTS:
+            if request.endpoint in JSON_ENDPOINTS:
                 return jsonify({"error": "session_expired"}), 401
-
             return redirect(url_for("login"))
 
     if request.endpoint not in SESSION_ACTIVITY_EXEMPT_ENDPOINTS:
         session["last_activity"] = now.isoformat()
 
+    return None
 
 
-def ensure_database():
-    """Create the DNS event database schema without inserting development test data."""
-    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
-
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS dns_events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp TEXT,
-        client_ip TEXT,
-        query_type TEXT,
-        domain TEXT,
-        action TEXT,
-        response_ip TEXT,
-        block_category TEXT,
-        block_reason TEXT
-    )
-    """)
-
-    conn.commit()
-    conn.close()
-
-def ensure_system_mode_file():
-    """Ensure the system mode file exists with a safe default."""
-    SYSTEM_MODE_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    if not SYSTEM_MODE_PATH.exists():
-        with SYSTEM_MODE_PATH.open("w", encoding="utf-8") as f:
-            json.dump({"mode": DEFAULT_SYSTEM_MODE}, f, indent=2)
-
-
-def load_system_mode():
-    """Load the current system mode from local JSON config."""
-    ensure_system_mode_file()
-
-    try:
-        with SYSTEM_MODE_PATH.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-
-        mode = str(data.get("mode", DEFAULT_SYSTEM_MODE)).strip().lower()
-        if mode not in VALID_SYSTEM_MODES:
-            return DEFAULT_SYSTEM_MODE
-
-        return mode
-
-    except (OSError, json.JSONDecodeError):
-        return DEFAULT_SYSTEM_MODE
-    
-def save_system_mode(mode):
-    """Persist the system mode safely to JSON."""
-    ensure_system_mode_file()
-
-    if mode not in VALID_SYSTEM_MODES:
-        return False
-
-    try:
-        with SYSTEM_MODE_PATH.open("w", encoding="utf-8") as f:
-            json.dump({"mode": mode}, f, indent=2)
-        return True
-
-    except OSError:
-        return False
-
-    #Is this dead code block?
-def parse_syslog_timestamp(ts: str):
-    """
-    Convert timestamps like 'Mar 20 11:13:39' into a datetime object
-    using the current year. Returns None if parsing fails.
-    """
-    try:
-        year = datetime.now().year
-        return datetime.strptime(f"{year} {ts}", "%Y %b %d %H:%M:%S")
-    except Exception:
-        return None
-
-LAN_CLIENT_PREFIX = "192.168.0."
-
-def is_lan_client(ip):
-    """Return True only for local household LAN clients."""
-    return bool(ip) and ip.startswith(LAN_CLIENT_PREFIX)
-
-
-def get_active_devices(window_minutes=15):
-    conn = get_db()
-
-    activity_cutoff = datetime.now() - timedelta(minutes=window_minutes)
-    today_cutoff = get_today_cutoff()
-
-    rows = conn.execute("""
-        SELECT client_ip,
-               MAX(id) AS last_event_id,
-               COUNT(*) AS total_queries
-        FROM dns_events
-        WHERE client_ip IS NOT NULL
-          AND client_ip != ''
-          AND client_ip != '127.0.0.1'
-	  AND client_ip LIKE ?
-        GROUP BY client_ip
-        ORDER BY total_queries DESC
-    """, (LAN_CLIENT_PREFIX + "%",)).fetchall()
-
-    devices = []
-
-    for r in rows:
-        last_event = conn.execute("""
-            SELECT timestamp
-            FROM dns_events
-            WHERE id = ?
-        """, (r["last_event_id"],)).fetchone()
-
-        if not last_event:
-            continue
-
-        last_seen_ts = parse_syslog_timestamp(last_event["timestamp"])
-
-        # Skip devices not active recently
-        if last_seen_ts and last_seen_ts < activity_cutoff:
-            continue
-
-        ip = r["client_ip"]
-
-        # 🔹 Calculate blocked TODAY for this device
-        blocked_rows = conn.execute("""
-            SELECT timestamp, domain
-            FROM dns_events
-            WHERE action='blocked'
-              AND client_ip = ?
-            ORDER BY id DESC
-            LIMIT 2000
-        """, (ip,)).fetchall()
-
-        blocked_today = 0
-
-        for br in blocked_rows:
-            ts = parse_syslog_timestamp(br["timestamp"])
-
-            if not ts:
-                continue
-
-            if ts < today_cutoff:
-                break  # stop early (sorted DESC)
-
-            if is_noise_domain(br["domain"]):
-                continue
-
-            blocked_today += 1
-
-        devices.append({
-            "client_ip": ip,
-            "hostname": get_device_name(ip),
-            "blocked_queries": blocked_today
-        })
-
-    return devices
-
-
-#def get_active_devices(window_minutes=15):
-    #conn = get_db()
-
-   # rows = conn.execute("""
-   #     SELECT client_ip,
-   #            COUNT(*) AS total_queries,
-    #           SUM(CASE WHEN action='blocked' THEN 1 ELSE 0 END) AS blocked_queries
-   #     FROM (
-   #         SELECT * FROM dns_events
-   #         ORDER BY id DESC
-    #        LIMIT 200
-   #     )
-   #     WHERE client_ip IS NOT NULL
-   #       AND client_ip != ''
-    #      AND client_ip != '127.0.0.1'
-   #     GROUP BY client_ip
-    #    ORDER BY total_queries DESC
-   # """).fetchall()
-
-   # devices = []
-
-   # for r in rows:
-   #     ip = r["client_ip"]
-#
-   #     devices.append({
-   #         "client_ip": ip,
-   #         "hostname": get_device_name(ip),
-   #         "blocked_queries": r["blocked_queries"] or 0
-   #     })
-
-   # return devices 
-
-
-def load_device_aliases():
-    """
-    Load local friendly device names for Active Network Devices.
-
-    This is intentionally manual because SafeConnect-Pi is not the DHCP server,
-    so automatic hostname discovery is unreliable on a home router network.
-    """
-    try:
-        with open(DEVICE_ALIASES_PATH, "r", encoding="utf-8") as f:
-            aliases = json.load(f)
-
-        if isinstance(aliases, dict):
-            return aliases
-
-    except Exception:
-        pass
-
-    return {}
-
-
-def get_top_domains_reset_time():
-    """Return the manual reset time for DNS Activity Overview, if set."""
-    if not TOP_DOMAINS_RESET_PATH.exists():
-        return None
-
-    try:
-        with TOP_DOMAINS_RESET_PATH.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-
-        reset_at = data.get("reset_at")
-        if not reset_at:
-            return None
-
-        return datetime.fromisoformat(reset_at)
-
-    except (OSError, json.JSONDecodeError, ValueError, TypeError):
-        return None
-
-
-def get_top_domains_cutoff():
-    """Use today's midnight unless the DNS overview was reset later."""
-    today_cutoff = get_today_cutoff()
-    reset_time = get_top_domains_reset_time()
-
-    if reset_time and reset_time > today_cutoff:
-        return reset_time
-
-    return today_cutoff
-
-def get_today_cutoff():
-    """Return today's local midnight as a datetime object."""
-    now = datetime.now()
-    return now.replace(hour=0, minute=0, second=0, microsecond=0)
-
-
-def get_device_name(ip: str) -> str:
-    """
-    Return a friendly device name if one is known.
-    Falls back to reverse DNS, then '--'.
-    """
-    aliases = load_device_aliases()
-    if ip in aliases:
-        return aliases[ip]
-
-    return resolve_hostname(ip)
-
-def resolve_hostname(ip: str) -> str:
-    """
-    Best-effort reverse lookup for a client IP.
-    Returns '--' if the hostname cannot be resolved.
-    """
-    try:
-        hostname, _, _ = socket.gethostbyaddr(ip)
-        return hostname
-    except Exception:
-        return "--"
-
-def get_system_notices():
-    conn = get_db()
-
-    latest_event = conn.execute("""
-        SELECT timestamp
-        FROM dns_events
-        ORDER BY id DESC
-        LIMIT 1
-    """).fetchone()
-
-    try:
-        blocklists = load_blocklist_sources()
-        enabled_count = sum(1 for item in blocklists if item.get("enabled"))
-    except Exception:
-        enabled_count = 0
-
-    current_mode = load_system_mode()
-
-    if current_mode == "monitoring":
-        system_status = "Monitoring active"
-    else:
-        system_status = "Filtering active"
-
-    try:
-        deployment_status = read_deployment_status() or {}
-        blocked_domains = deployment_status.get("domain_count", 0)
-    except Exception:
-        blocked_domains = 0
-
-    if latest_event and latest_event["timestamp"]:
-        try:
-            dt = datetime.fromisoformat(latest_event["timestamp"])
-            last_update = dt.strftime("%H:%M:%S • %d %b %Y")
-        except Exception:
-            last_update = latest_event["timestamp"]
-    else:
-        last_update = "--"
-
-    return {
-        "system_status": system_status,
-        "last_update": last_update,
-        "protection_lists": f"{enabled_count} enabled | {blocked_domains:,} domains blocked"
-    }
-
-NOISE_PATTERNS_PATH = Path("data/noise_patterns.json")
-
-def load_noise_patterns() -> list:
-    """Load noise filter patterns from JSON file."""
-    if not NOISE_PATTERNS_PATH.exists():
-        return []
-    try:
-        with NOISE_PATTERNS_PATH.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, list):
-            return data
-    except (OSError, json.JSONDecodeError):
-        pass
-    return []
-
-# Cached at startup — call reload_noise_patterns() to refresh
-NOISE_PATTERNS = load_noise_patterns()
-
-def reload_noise_patterns():
-    """Reload noise patterns from disk into the global cache."""
-    global NOISE_PATTERNS
-    NOISE_PATTERNS = load_noise_patterns()
-
-def is_noise_domain(domain: str) -> bool:
-    if not domain:
-        return False
-    domain = domain.lower().strip()
-    return any(pattern in domain for pattern in NOISE_PATTERNS)
-
-def load_auth_config():
-    if not AUTH_PATH.exists():
-        return None
-
-    try:
-        with AUTH_PATH.open("r", encoding="utf-8") as f:
-            return json.load(f)
-    except (json.JSONDecodeError, OSError):
-        return None
-    
 def login_required(view_func):
     @wraps(view_func)
     def wrapped_view(*args, **kwargs):
         if not session.get("logged_in"):
+            if request.endpoint in JSON_ENDPOINTS:
+                return jsonify({"error": "unauthorised"}), 401
             return redirect(url_for("login"))
         return view_func(*args, **kwargs)
     return wrapped_view
 
 
-# Note ----No brute-force protection on /login------- #
+def load_auth_config():
+    data = read_json(AUTH_PATH, default=None)
+    return data if isinstance(data, dict) else None
+
+
+class LoginThrottle:
+    """In-memory record of recent failed logins per client address."""
+
+    def __init__(self, max_failures: int, window: timedelta):
+        self.max_failures = max_failures
+        self.window = window.total_seconds()
+        self._failures: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def _recent(self, key: str, now: float) -> list[float]:
+        attempts = [t for t in self._failures.get(key, []) if now - t < self.window]
+        if attempts:
+            self._failures[key] = attempts
+        else:
+            self._failures.pop(key, None)
+        return attempts
+
+    def is_blocked(self, key: str) -> bool:
+        with self._lock:
+            return len(self._recent(key, time.monotonic())) >= self.max_failures
+
+    def record_failure(self, key: str) -> None:
+        with self._lock:
+            now = time.monotonic()
+            self._recent(key, now)
+            self._failures.setdefault(key, []).append(now)
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._failures.pop(key, None)
+
+
+login_throttle = LoginThrottle(MAX_LOGIN_FAILURES, LOGIN_WINDOW)
+
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -495,133 +319,402 @@ def login():
     error = None
 
     if request.method == "POST":
+        client = request.remote_addr or "unknown"
+
+        if login_throttle.is_blocked(client):
+            minutes = int(LOGIN_WINDOW.total_seconds() // 60)
+            return render_template(
+                "login.html",
+                error=f"Too many failed attempts. Try again in {minutes} minutes.",
+            ), 429
+
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-
         auth_config = load_auth_config()
 
         if not auth_config:
             error = "Authentication configuration is missing."
         else:
-            stored_username = auth_config.get("username", "")
-            stored_password_hash = auth_config.get("password_hash", "")
+            stored_username = str(auth_config.get("username", ""))
+            stored_hash = str(auth_config.get("password_hash", ""))
 
-            if username == stored_username and check_password_hash(stored_password_hash, password):
+            username_ok = hmac.compare_digest(username, stored_username)
+            password_ok = bool(stored_hash) and check_password_hash(stored_hash, password)
+
+            if username_ok and password_ok:
+                login_throttle.reset(client)
+                csrf = session.get("csrf_token")
+                session.clear()
+                session["csrf_token"] = csrf or secrets.token_urlsafe(32)
                 session["logged_in"] = True
                 session["username"] = username
                 session["last_activity"] = datetime.now(timezone.utc).isoformat()
                 return redirect(url_for("dashboard"))
-            else:
-                error = "Invalid username or password."
+
+            login_throttle.record_failure(client)
+            error = "Invalid username or password."
 
     return render_template("login.html", error=error)
 
 
-
-# Main Dashboard @routes and functions \/
-
-@app.route("/logout")
+@app.route("/logout", methods=["GET", "POST"])
 def logout():
     session.clear()
     return redirect(url_for("login"))
+
+
+# ---------------------------------------------------------------------------
+# Dashboard helpers
+# ---------------------------------------------------------------------------
+
+def get_today_cutoff() -> datetime:
+    """Today's local midnight."""
+    return datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def get_top_domains_reset_time():
+    data = read_json(TOP_DOMAINS_RESET_PATH, default={})
+    if not isinstance(data, dict) or not data.get("reset_at"):
+        return None
+    try:
+        return datetime.fromisoformat(data["reset_at"])
+    except (TypeError, ValueError):
+        return None
+
+
+def get_top_domains_cutoff() -> datetime:
+    """Use today's midnight unless the DNS overview was reset later."""
+    today = get_today_cutoff()
+    reset_time = get_top_domains_reset_time()
+    return reset_time if reset_time and reset_time > today else today
+
+
+_noise_patterns: list[str] = []
+
+
+def load_noise_patterns() -> list[str]:
+    data = read_json(NOISE_PATTERNS_PATH, default=[])
+    if not isinstance(data, list):
+        return []
+    return [str(p).lower().strip() for p in data if str(p).strip()]
+
+
+def reload_noise_patterns() -> int:
+    global _noise_patterns
+    _noise_patterns = load_noise_patterns()
+    return len(_noise_patterns)
+
+
+reload_noise_patterns()
+
+
+def is_noise_domain(domain: str | None) -> bool:
+    """True if a domain matches a noise pattern (the pattern or one of its subdomains)."""
+    if not domain:
+        return False
+    domain = domain.lower().strip().rstrip(".")
+    return any(domain == p or domain.endswith("." + p) for p in _noise_patterns)
+
+
+def load_device_aliases() -> dict:
+    """
+    Friendly device names from data/device_aliases.json, e.g.
+    {"192.168.1.20": "Living room TV"}. Manual because SafeConnect-Pi is not
+    the DHCP server, so automatic hostname discovery is unreliable.
+    """
+    data = read_json(DEVICE_ALIASES_PATH, default={})
+    return data if isinstance(data, dict) else {}
+
+
+_hostname_cache: dict[str, tuple[str, float]] = {}
+_hostname_lock = threading.Lock()
+HOSTNAME_CACHE_SECONDS = 600
+
+
+def resolve_hostname(ip: str) -> str:
+    """Best-effort reverse lookup, cached so the dashboard does not stall on every poll."""
+    now = time.monotonic()
+    with _hostname_lock:
+        cached = _hostname_cache.get(ip)
+        if cached and now - cached[1] < HOSTNAME_CACHE_SECONDS:
+            return cached[0]
+
+    try:
+        hostname = socket.gethostbyaddr(ip)[0]
+    except (OSError, UnicodeError):
+        hostname = "--"
+
+    with _hostname_lock:
+        _hostname_cache[ip] = (hostname, now)
+    return hostname
+
+
+def get_device_name(ip: str, aliases: dict | None = None) -> str:
+    aliases = aliases if aliases is not None else load_device_aliases()
+    return aliases.get(ip) or resolve_hostname(ip)
+
+
+def rows_since(cutoff: datetime, where: str = "", params: tuple = (), limit: int | None = None):
+    """Events newer than cutoff, newest first."""
+    sql = (
+        "SELECT id, timestamp, client_ip, domain, action, response_ip, block_category, block_reason "
+        "FROM dns_events WHERE timestamp >= ?"
+    )
+    if where:
+        sql += f" AND {where}"
+    sql += " ORDER BY id DESC"
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    return get_db().execute(sql, (to_iso(cutoff), *params)).fetchall()
+
+
+def get_active_devices(window_minutes: int = DEVICE_ACTIVE_WINDOW_MINUTES) -> list[dict]:
+    conn = get_db()
+    networks = get_lan_networks()
+    active_cutoff = to_iso(datetime.now() - timedelta(minutes=window_minutes))
+    today_cutoff = to_iso(get_today_cutoff())
+
+    active = conn.execute(
+        """
+        SELECT client_ip, COUNT(*) AS total_queries
+        FROM dns_events
+        WHERE timestamp >= ?
+        GROUP BY client_ip
+        ORDER BY total_queries DESC
+        """,
+        (active_cutoff,),
+    ).fetchall()
+
+    blocked_rows = conn.execute(
+        "SELECT client_ip, domain FROM dns_events WHERE action = 'blocked' AND timestamp >= ?",
+        (today_cutoff,),
+    ).fetchall()
+
+    blocked_today: dict[str, int] = {}
+    for row in blocked_rows:
+        if not is_noise_domain(row["domain"]):
+            blocked_today[row["client_ip"]] = blocked_today.get(row["client_ip"], 0) + 1
+
+    aliases = load_device_aliases()
+    devices = []
+    for row in active:
+        ip = row["client_ip"]
+        if not is_lan_client(ip, networks):
+            continue
+        devices.append({
+            "client_ip": ip,
+            "hostname": get_device_name(ip, aliases),
+            "blocked_queries": blocked_today.get(ip, 0),
+        })
+
+    return devices
+
+
+def get_system_notices() -> dict:
+    latest = get_db().execute(
+        "SELECT timestamp FROM dns_events ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+
+    enabled_count = sum(1 for item in load_blocklist_sources() if item.get("enabled"))
+    blocked_domains = int((read_deployment_status() or {}).get("domain_count", 0) or 0)
+    mode = load_system_mode()
+
+    last_update = "--"
+    if latest and latest["timestamp"]:
+        try:
+            last_update = datetime.fromisoformat(latest["timestamp"]).strftime("%H:%M:%S • %d %b %Y")
+        except ValueError:
+            last_update = latest["timestamp"]
+
+    return {
+        "system_status": "Monitoring active" if mode == "monitoring" else "Filtering active",
+        "last_update": last_update,
+        "protection_lists": f"{enabled_count} enabled | {blocked_domains:,} domains blocked",
+    }
+
+
+MULTIPART_SUFFIXES = {
+    "co.uk", "org.uk", "ac.uk", "gov.uk",
+    "com.au", "net.au", "org.au",
+    "com.br", "com.tr", "com.es",
+}
+
+SERVICE_RULES = {
+    "youtube.com": ["youtube.com", "ytimg.com", "youtubei.googleapis.com", "youtube.googleapis.com", "googlevideo.com"],
+    "google.com": ["google.com", "google.es", "gstatic.com", "googleusercontent.com"],
+    "microsoft/office": ["office.com", "officeapps.live.com", "office.net", "microsoftonline.com", "spo-msedge.net"],
+    "tiktok": ["tiktok.com", "tiktokv.eu", "tiktokcdn-eu.com", "tiktokcdn.com"],
+    "booking.com": ["booking.com", "bstatic.com"],
+    "whatsapp.net": ["whatsapp.net"],
+    "instagram.com": ["instagram.com"],
+    "chatgpt.com": ["chatgpt.com", "openai.com"],
+}
+
+
+def get_base_domain(domain: str) -> str:
+    """
+    Reduce a hostname to a readable base domain for dashboard summaries,
+    e.g. o195198.ingest.us.sentry.io -> sentry.io, www.bbc.co.uk -> bbc.co.uk.
+    """
+    if not domain:
+        return domain
+
+    domain = domain.lower().strip().rstrip(".")
+    if domain.startswith("www."):
+        domain = domain[4:]
+
+    parts = domain.split(".")
+    if len(parts) <= 2:
+        return domain
+
+    if ".".join(parts[-2:]) in MULTIPART_SUFFIXES:
+        return ".".join(parts[-3:])
+
+    return ".".join(parts[-2:])
+
+
+def normalize_domain_for_summary(domain: str) -> str:
+    """Group related subdomains under one service label for summary views only."""
+    if not domain:
+        return domain
+
+    domain = domain.lower().strip().rstrip(".")
+    for label, suffixes in SERVICE_RULES.items():
+        if any(domain == s or domain.endswith("." + s) for s in suffixes):
+            return label
+
+    return get_base_domain(domain)
+
+
+def deduplicate_recent_rows(rows):
+    """
+    Remove duplicate display rows. If the same time, client and domain appear
+    as both allowed and blocked (A and AAAA lookups), keep the blocked one.
+    """
+    deduped = {}
+    for r in rows:
+        key = (r["timestamp"], r["client_ip"], r["domain"])
+        existing = deduped.get(key)
+        if existing is None or (
+            str(existing["action"]).lower() != "blocked" and str(r["action"]).lower() == "blocked"
+        ):
+            deduped[key] = r
+    return list(deduped.values())
+
+
+def serialise_events(rows) -> list[dict]:
+    keys = ("id", "timestamp", "client_ip", "domain", "action", "response_ip", "block_category", "block_reason")
+    return [{k: r[k] for k in keys} for r in rows]
+
+
+def filtered_recent(where: str = "") -> list:
+    networks = get_lan_networks()
+    rows = []
+    for r in rows_since(get_today_cutoff(), where=where, limit=5000):
+        if not is_lan_client(r["client_ip"], networks) or is_noise_domain(r["domain"]):
+            continue
+        rows.append(r)
+        if len(rows) >= RECENT_LIMIT:
+            break
+    return deduplicate_recent_rows(rows)
+
+
+# ---------------------------------------------------------------------------
+# Dashboard routes
+# ---------------------------------------------------------------------------
 
 @app.route("/")
 @login_required
 def home():
     return redirect(url_for("dashboard"))
 
-@app.route("/admin/reset-dns-overview", methods=["POST"])
+
+@app.route("/dashboard")
 @login_required
-def reset_dns_overview():
-    try:
-        TOP_DOMAINS_RESET_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-        with TOP_DOMAINS_RESET_PATH.open("w", encoding="utf-8") as f:
-            json.dump(
-                {"reset_at": datetime.now().isoformat(timespec="seconds")},
-                f,
-                indent=2
-            )
-
-        return jsonify({
-            "success": True,
-            "message": "DNS Activity Overview reset successfully."
-        })
-
-    except Exception as e:
-        return jsonify({
-            "success": False,
-            "message": str(e)
-        }), 500
+def dashboard():
+    return render_template("dashboard.html")
 
 
 @app.route("/stats")
 @login_required
 def stats():
-    conn = get_db()
+    """Today's totals for home-network devices (all figures cover the same period)."""
+    networks = get_lan_networks()
+    rows = get_db().execute(
+        "SELECT client_ip, domain, action FROM dns_events WHERE timestamp >= ?",
+        (to_iso(get_today_cutoff()),),
+    ).fetchall()
 
-    total = conn.execute(
-        "SELECT COUNT(*) AS count FROM dns_events WHERE client_ip LIKE ?",
-	(LAN_CLIENT_PREFIX + "%",)
-    ).fetchone()["count"]
-    
-    cutoff = get_today_cutoff()
+    total = allowed = blocked = 0
+    blocked_counts: dict[str, int] = {}
 
-    blocked_rows_24h = conn.execute("""
-        SELECT timestamp, domain
-        FROM dns_events
-        WHERE action='blocked'
-	  AND client_ip LIKE ?
-        ORDER BY id DESC
-        LIMIT 5000
-    """, (LAN_CLIENT_PREFIX + "%",)).fetchall()
-
-    blocked = 0
-
-    for r in blocked_rows_24h:
-        ts = parse_syslog_timestamp(r["timestamp"])
-
-        if not ts:
+    for r in rows:
+        if not is_lan_client(r["client_ip"], networks):
             continue
+        total += 1
+        action = r["action"]
+        if action == "blocked":
+            if is_noise_domain(r["domain"]):
+                continue
+            blocked += 1
+            blocked_counts[r["domain"]] = blocked_counts.get(r["domain"], 0) + 1
+        elif action in {"allowed", "would_block"}:
+            allowed += 1
 
-        if ts < cutoff:
-            continue
-
-        if is_noise_domain(r["domain"]):
-            continue
-
-        blocked += 1
-
-    allowed = conn.execute(
-        "SELECT COUNT(*) AS count FROM dns_events WHERE action='allowed' AND client_ip LIKE ?",
-	(LAN_CLIENT_PREFIX + "%",)
-    ).fetchone()["count"]
-
-    blocked_rows = conn.execute("""
-        SELECT domain, COUNT(*) AS hits
-        FROM dns_events
-        WHERE action='blocked'
-	  AND client_ip LIKE ?
-        GROUP BY domain
-        ORDER BY hits DESC
-        LIMIT 50
-    """, (LAN_CLIENT_PREFIX + "%",)).fetchall()
-
-    filtered_blocked_rows = [
-        r for r in blocked_rows if not is_noise_domain(r["domain"])
-    ][:3]
-
-    top_blocked_domains = [
-        {"domain": r["domain"], "hits": r["hits"]}
-        for r in filtered_blocked_rows
-    ]
+    top_blocked = sorted(blocked_counts.items(), key=lambda kv: kv[1], reverse=True)[:3]
 
     return jsonify({
         "total_events": total,
         "allowed": allowed,
         "blocked": blocked,
-        "top_blocked_domains": top_blocked_domains
+        "top_blocked_domains": [{"domain": d, "hits": h} for d, h in top_blocked],
     })
+
+
+@app.route("/top-domains")
+@login_required
+def top_domains():
+    networks = get_lan_networks()
+    counts: dict[str, int] = {}
+
+    for r in rows_since(get_top_domains_cutoff(), where="domain IS NOT NULL AND domain != ''"):
+        if not is_lan_client(r["client_ip"], networks) or is_noise_domain(r["domain"]):
+            continue
+        label = normalize_domain_for_summary(r["domain"])
+        counts[label] = counts.get(label, 0) + 1
+
+    top = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:15]
+    return jsonify([{"domain": d, "hits": h} for d, h in top])
+
+
+@app.route("/recent")
+@login_required
+def recent():
+    return jsonify(serialise_events(filtered_recent()))
+
+
+@app.route("/recent-blocked")
+@login_required
+def recent_blocked():
+    return jsonify(serialise_events(filtered_recent(where="action = 'blocked'")))
+
+
+@app.route("/devices")
+@login_required
+def devices():
+    return jsonify({"devices": get_active_devices()})
+
+
+@app.route("/notices")
+@login_required
+def notices():
+    return jsonify(get_system_notices())
+
+
+@app.route("/system-mode", methods=["GET"])
+@login_required
+def get_system_mode():
+    return jsonify({"mode": load_system_mode()})
 
 
 @app.route("/system-mode", methods=["POST"])
@@ -633,21 +726,67 @@ def update_system_mode():
     if mode not in VALID_SYSTEM_MODES:
         return jsonify({"error": "Invalid mode"}), 400
 
+    previous_mode = load_system_mode()
     if not save_system_mode(mode):
         return jsonify({"error": "Failed to save mode"}), 500
-    
-    deploy_result = deploy_current_mode_configuration()
-    if not deploy_result.get("success"):
+
+    result = deploy_current_mode_configuration()
+    if not result.get("success"):
+        save_system_mode(previous_mode)
         return jsonify({
-            "error": "Mode saved but deployment failed",
-            "mode": mode,
-            "details": deploy_result.get("message", "Unknown error")
+            "error": "Mode change could not be applied; previous mode kept",
+            "mode": previous_mode,
+            "details": result.get("message", "Unknown error"),
         }), 500
 
-    return jsonify({
-        "mode": mode,
-        "message": f"Mode changed to {mode} and applied successfully"
-    })
+    return jsonify({"mode": mode, "message": f"Mode changed to {mode} and applied successfully"})
+
+
+@app.route("/admin/reset-dns-overview", methods=["POST"])
+@login_required
+def reset_dns_overview():
+    try:
+        write_json_atomic(TOP_DOMAINS_RESET_PATH, {"reset_at": datetime.now().isoformat(timespec="seconds")})
+    except OSError:
+        log.exception("Could not reset DNS overview")
+        return jsonify({"success": False, "message": "Could not save the reset time."}), 500
+
+    return jsonify({"success": True, "message": "DNS Activity Overview reset successfully."})
+
+
+@app.route("/admin/reload-noise", methods=["POST"])
+@login_required
+def reload_noise():
+    count = reload_noise_patterns()
+    return jsonify({"message": f"Noise patterns reloaded. {count} patterns active."})
+
+
+# ---------------------------------------------------------------------------
+# Blocklist, whitelist and SafeSearch routes
+# ---------------------------------------------------------------------------
+
+@app.route("/blocklists")
+@login_required
+def blocklists_page():
+    deployment_status = dict(read_deployment_status() or {})
+
+    last_applied = deployment_status.get("last_applied")
+    if last_applied:
+        try:
+            deployment_status["last_applied_formatted"] = datetime.fromisoformat(last_applied).strftime("%H:%M • %d %b %Y")
+        except ValueError:
+            deployment_status["last_applied_formatted"] = last_applied
+    else:
+        deployment_status["last_applied_formatted"] = "--"
+
+    return render_template(
+        "blocklists.html",
+        blocklists=load_blocklist_sources(),
+        whitelist=load_whitelist_entries(),
+        deployment_status=deployment_status,
+        safesearch_state=load_safesearch_state(),
+    )
+
 
 @app.route("/safesearch/toggle", methods=["POST"])
 @login_required
@@ -657,496 +796,91 @@ def safesearch_toggle():
     previous_state = load_safesearch_state()
     new_state = copy.deepcopy(previous_state)
     new_state["enabled"] = enabled
-
     save_safesearch_state(new_state)
 
-    deployment_result = deploy_current_mode_configuration()
-
-    if not deployment_result.get("success"):
+    result = deploy_current_mode_configuration()
+    if not result.get("success"):
         save_safesearch_state(previous_state)
-        flash(
-            f"SafeSearch update failed. Previous setting restored: {deployment_result.get('message')}",
-            "warning"
-        )
+        flash(f"SafeSearch update failed. Previous setting kept: {result.get('message')}", "warning")
+    elif enabled:
+        flash("SafeSearch enabled successfully.", "success")
     else:
-        if enabled:
-            flash("SafeSearch enabled successfully.", "success")
-        else:
-            flash("SafeSearch disabled successfully.", "error")
+        flash("SafeSearch disabled successfully.", "error")
 
     return redirect(url_for("blocklists_page"))
 
-def get_base_domain(domain):
-    """
-    Reduce a full DNS hostname to a readable base domain.
-
-    Examples:
-    o195198.ingest.us.sentry.io      -> sentry.io
-    settings-win.data.microsoft.com  -> microsoft.com
-    p77-sg.tiktokcdn.com             -> tiktokcdn.com
-    filters2.adavoid.org             -> adavoid.org
-
-    This is a lightweight local approach for dashboard display only.
-    Raw DNS events remain unchanged in SQLite.
-    """
-    if not domain:
-        return domain
-
-    domain = domain.lower().strip().rstrip(".")
-
-    if domain.startswith("www."):
-        domain = domain[4:]
-
-    parts = domain.split(".")
-
-    if len(parts) <= 2:
-        return domain
-
-    # Common multi-part public suffixes seen in real browsing.
-    # This avoids turning example.co.uk into co.uk.
-    multipart_suffixes = {
-        "co.uk",
-        "org.uk",
-        "ac.uk",
-        "gov.uk",
-        "com.au",
-        "net.au",
-        "org.au",
-        "com.br",
-        "com.tr",
-        "com.es",
-    }
-
-    last_two = ".".join(parts[-2:])
-    last_three = ".".join(parts[-3:])
-
-    if last_two in multipart_suffixes and len(parts) >= 3:
-        return last_three
-
-    return last_two
-
-
-def normalize_domain_for_summary(domain):
-    """
-    Group related DNS subdomains into a more readable parent/service label
-    for dashboard summary views only.
-
-    The raw DNS event remains unchanged in SQLite and in Recent Queries.
-    """
-    if not domain:
-        return domain
-
-    domain = domain.lower().strip().rstrip(".")
-
-    service_rules = {
-        "youtube.com": [
-            "youtube.com",
-            "ytimg.com",
-            "youtubei.googleapis.com",
-            "youtube.googleapis.com",
-            "googlevideo.com",
-        ],
-        "google.com": [
-            "google.com",
-            "google.es",
-            "gstatic.com",
-            "googleusercontent.com",
-        ],
-        "microsoft/office": [
-            "office.com",
-            "officeapps.live.com",
-            "office.net",
-            "microsoftonline.com",
-            "spo-msedge.net",
-        ],
-        "openuniv/sharepoint": [
-            "openuniv-my.sharepoint.com",
-        ],
-        "tiktok": [
-            "tiktok.com",
-            "tiktokv.eu",
-            "tiktokcdn-eu.com",
-            "tiktokcdn.com",
-        ],
-        "idealista.com": [
-            "idealista.com",
-        ],
-        "booking.com": [
-            "booking.com",
-            "bstatic.com",
-        ],
-        "whatsapp.net": [
-            "whatsapp.net",
-        ],
-        "instagram.com": [
-            "instagram.com",
-        ],
-        "chatgpt.com": [
-            "chatgpt.com",
-            "openai.com",
-        ],
-    }
-
-    # First apply known service groupings.
-    for label, suffixes in service_rules.items():
-        for suffix in suffixes:
-            if domain == suffix or domain.endswith("." + suffix):
-                return label
-
-    # If no known service rule matches, automatically simplify to base domain.
-    return get_base_domain(domain)
-
-
-@app.route("/top-domains")
-@login_required
-def top_domains():
-    conn = get_db()
-
-    cutoff = get_top_domains_cutoff()
-
-    rows = conn.execute(
-        """
-        SELECT timestamp, domain
-        FROM dns_events
-        WHERE domain IS NOT NULL
-          AND domain != ''
-	  AND client_ip LIKE ?
-        ORDER BY id DESC
-        LIMIT 5000;
-        """,
-        (LAN_CLIENT_PREFIX + "%",)
-    ).fetchall()
-
-    counts = {}
-    
-    for r in rows:
-        ts = parse_syslog_timestamp(r["timestamp"])
-
-        if not ts:
-            continue
-
-        if ts < cutoff:
-            continue
-
-        domain = r["domain"]
-
-        if is_noise_domain(domain):
-            continue
-
-        summary_domain = normalize_domain_for_summary(domain)
-        counts[summary_domain] = counts.get(summary_domain, 0) + 1
-
-    top_items = sorted(
-        counts.items(),
-        key=lambda item: item[1],
-        reverse=True
-    )[:15]
-
-    data = [
-        {"domain": domain, "hits": hits}
-        for domain, hits in top_items
-    ]
-
-    return jsonify(data)
-
-def deduplicate_recent_rows(rows):
-    """
-    Remove duplicate DNS display rows.
-
-    If the same timestamp, client and domain appears as both allowed and blocked,
-    keep the blocked event because it is the security-relevant outcome.
-    """
-    deduped = {}
-
-    for r in rows:
-        key = (
-            r["timestamp"],
-            r["client_ip"],
-            r["domain"]
-        )
-
-        existing = deduped.get(key)
-
-        if existing is None:
-            deduped[key] = r
-            continue
-
-        existing_action = str(existing["action"]).lower()
-        current_action = str(r["action"]).lower()
-
-        if existing_action != "blocked" and current_action == "blocked":
-            deduped[key] = r
-
-    return list(deduped.values())
-
-@app.route("/recent")
-@login_required
-def recent():
-    conn = get_db()
-    cutoff = get_today_cutoff()
-
-
-    rows = conn.execute(
-        """
-        SELECT id, timestamp, client_ip, domain, action, response_ip, block_category, block_reason
-        FROM dns_events
-        ORDER BY id DESC
-        LIMIT 5000;
-        """
-    ).fetchall()
-    
-    filtered_rows = []
-
-    for r in rows:
-        ts = parse_syslog_timestamp(r["timestamp"])
-
-        if not ts:
-            continue
-
-        if ts < cutoff:
-            continue
-
-        if not is_lan_client(r["client_ip"]):
-            continue
-
-        if is_noise_domain(r["domain"]):
-            continue
-
-
-        filtered_rows.append(r)
-
-        if len(filtered_rows) >= 1000:
-            break
-    
-    filtered_rows = deduplicate_recent_rows(filtered_rows)
-
-
-    data = [
-        {
-            "id": r["id"],
-            "timestamp": r["timestamp"],
-            "client_ip": r["client_ip"],
-            "domain": r["domain"],
-            "action": r["action"],
-            "response_ip": r["response_ip"],
-            "block_category": r["block_category"],
-            "block_reason": r["block_reason"],
-        }
-        for r in filtered_rows
-    ]
-    return jsonify(data)
-
-@app.route("/recent-blocked")
-@login_required
-def recent_blocked():
-    conn = get_db()
-    cutoff = get_today_cutoff()
-
-    rows = conn.execute(
-        """
-        SELECT id, timestamp, client_ip, domain, action, response_ip, block_category, block_reason
-        FROM dns_events
-        WHERE action='blocked'
-        ORDER BY id DESC
-        LIMIT 5000;
-        """
-    ).fetchall()
-    
-    filtered_rows = []
-
-    for r in rows:
-        ts = parse_syslog_timestamp(r["timestamp"])
-
-        if not ts:
-            continue
-
-        if ts < cutoff:
-            continue
-
-        if not is_lan_client(r["client_ip"]):
-            continue
-
-        if is_noise_domain(r["domain"]):
-            continue
-
-        filtered_rows.append(r)
-
-        if len(filtered_rows) >= 1000:
-            break
-
-    filtered_rows = deduplicate_recent_rows(filtered_rows)
-
-    data = [
-        {
-            "id": r["id"],
-            "timestamp": r["timestamp"],
-            "client_ip": r["client_ip"],
-            "domain": r["domain"],
-            "action": r["action"],
-            "response_ip": r["response_ip"],
-            "block_category": r["block_category"],
-            "block_reason": r["block_reason"],
-        }
-        for r in filtered_rows
-    ]
-
-    return jsonify(data)
-
-@app.route("/devices")
-@login_required
-def devices():
-    return jsonify({
-        "devices": get_active_devices(window_minutes=15)
-    })
-
-@app.route("/notices")
-@login_required
-def notices():
-    return jsonify(get_system_notices())
-
-@app.route("/dashboard")
-@login_required
-def dashboard():
-    return render_template("dashboard.html")
-
-@app.route("/system-mode", methods=["GET"])
-@login_required
-def get_system_mode():
-    return jsonify({"mode": load_system_mode()})
-
-@app.route("/admin/reload-noise", methods=["POST"])
-@login_required
-def reload_noise():
-    reload_noise_patterns()
-    return jsonify({"message": f"Noise patterns reloaded. {len(NOISE_PATTERNS)} patterns active."})
-
-
-# Blocklists and Whitelist routes \/
-
-@app.route("/blocklists")
-@login_required
-def blocklists_page():
-    blocklists = load_blocklist_sources()
-    whitelist = load_whitelist_entries()
-    deployment_status = read_deployment_status() or {}
-
-    last_applied = deployment_status.get("last_applied")
-    if last_applied:
-        try:
-            dt = datetime.fromisoformat(last_applied)
-            deployment_status["last_applied_formatted"] = dt.strftime("%H:%M • %d %b %Y")
-        except Exception:
-            deployment_status["last_applied_formatted"] = last_applied
-    else:
-        deployment_status["last_applied_formatted"] = "--"
-
-    safesearch_state = load_safesearch_state()
-    
-    return render_template(
-        "blocklists.html", 
-        blocklists=blocklists,
-        whitelist=whitelist, 
-        deployment_status=deployment_status,
-        safesearch_state=safesearch_state
-    )
 
 @app.route("/blocklist/toggle", methods=["POST"])
 @login_required
 def blocklist_toggle():
     source = request.form.get("source", "").strip()
-
     if source:
         toggle_blocklist_entry(source)
-
     return redirect(url_for("blocklists_page"))
+
 
 @app.route("/blocklist/add", methods=["POST"])
 @login_required
 def blocklist_add():
     source = request.form.get("source", "").strip()
 
-
     if not source:
         flash("Please enter a blocklist URL before adding it.", "error")
-
     elif add_blocklist_entry(source):
         flash("Blocklist source added successfully.", "success")
-
     else:
         flash(
             "Invalid, duplicate, unreachable, or unsupported blocklist URL. "
             "Only reachable HTTP/HTTPS sources are accepted.",
-            "error"
+            "error",
         )
 
     return redirect(url_for("blocklists_page"))
+
 
 @app.route("/blocklist/remove", methods=["POST"])
 @login_required
 def blocklist_remove():
     source = request.form.get("source", "").strip()
-
     if source:
         remove_blocklist_entry(source)
-
     return redirect(url_for("blocklists_page"))
+
 
 @app.route("/blocklists/apply", methods=["POST"])
 @login_required
 def blocklists_apply():
     result = apply_blocklist_configuration()
 
-    # If generation failed → stop immediately
     if not result.get("success"):
-        write_deployment_status(
-            status="failed",
-            domain_count=0,
-            message=f"Configuration update failed. {result.get('error', 'Unknown error.')}"
-        )
-        flash(
-            f"Configuration update failed. {result.get('error', 'Unknown error.')}",
-            "error"
-        )
+        message = f"Configuration update failed. {result.get('error', 'Unknown error.')}"
+        write_deployment_status(status="failed", domain_count=0, message=message)
+        flash(message, "error")
         return redirect(url_for("blocklists_page"))
 
-    # Generation succeeded → deploy according to the current mode
-    deployment_result = deploy_current_mode_configuration()
+    deployment = deploy_current_mode_configuration()
 
-    # Deployment failed
-    if not deployment_result.get("success"):
-        write_deployment_status(
-            status="warning",
-            domain_count=result.get("domain_count", 0),
-            message=f"Configuration generated, but deployment failed: {deployment_result.get('message')}"
-        )
-        flash(
-            f"Configuration generated, but deployment failed: {deployment_result.get('message')}",
-            "warning"
-        )
+    if not deployment.get("success"):
+        message = f"Configuration generated, but deployment failed: {deployment.get('message')}"
+        write_deployment_status(status="warning", domain_count=result.get("domain_count", 0), message=message)
+        flash(message, "warning")
     else:
-        # Full success
         clear_blocklist_pending_updates()
-
         write_deployment_status(
             status="success",
             domain_count=result.get("domain_count", 0),
-            message="Configuration applied successfully."
+            message="Configuration applied successfully.",
         )
         flash(
             f"Configuration applied successfully. "
             f"{result['domain_count']:,} domains blocked. "
             f"{result['loaded_count']} source(s) loaded. "
             f"{result['failed_count']} source(s) failed.",
-            "success"
+            "success",
         )
 
-    # Still show source warnings if they exist
     if result["failed_count"] > 0:
-        flash(
-            f"{result['failed_count']} source(s) failed during update.",
-            "warning"
-        )
-
+        flash(f"{result['failed_count']} source(s) failed during update.", "warning")
         for failed in result.get("failed_sources", []):
             flash(failed, "warning-detail")
 
@@ -1157,11 +891,10 @@ def blocklists_apply():
 @login_required
 def whitelist_toggle():
     entry_id = request.form.get("entry_id", "").strip()
-
     if entry_id:
         toggle_whitelist_entry(entry_id)
-
     return redirect(url_for("blocklists_page"))
+
 
 @app.route("/whitelist/add", methods=["POST"])
 @login_required
@@ -1171,7 +904,7 @@ def whitelist_add():
     if not domain:
         flash("Please enter a domain before adding it to the whitelist.", "error")
     elif add_whitelist_entry(domain):
-        flash("Whitelist domain added successfully.", "success")
+        flash("Whitelist domain added. Apply the configuration to make it live.", "success")
     else:
         flash("Invalid domain, duplicate entry, or unsupported whitelist value.", "error")
 
@@ -1182,14 +915,15 @@ def whitelist_add():
 @login_required
 def whitelist_remove():
     entry_id = request.form.get("entry_id", "").strip()
-
     if entry_id:
         remove_whitelist_entry(entry_id)
-
     return redirect(url_for("blocklists_page"))
 
-print(app.url_map)
+
+ensure_database()
+
 
 if __name__ == "__main__":
-    ensure_database()
-    app.run(host="0.0.0.0", port=5000)
+    logging.basicConfig(level=logging.INFO)
+    # Development server only. Use gunicorn for a real deployment (see README).
+    app.run(host=os.environ.get("SAFECONNECT_HOST", "0.0.0.0"), port=int(os.environ.get("SAFECONNECT_PORT", "5000")))

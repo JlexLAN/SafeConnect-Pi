@@ -1,5 +1,10 @@
 "use strict";
 
+function csrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.getAttribute("content") : "";
+}
+
 function setLastRefresh() {
   const el = document.getElementById("lastRefresh");
   if (!el) return;
@@ -72,7 +77,8 @@ async function updateSystemModeHeader(mode) {
     const res = await fetch("/system-mode", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken()
       },
       body: JSON.stringify({ mode })
     });
@@ -115,8 +121,34 @@ function initModeSelectorHeader() {
   });
 }
 
+function initSafeSearchButton() {
+  const form = document.querySelector(".safesearch-form");
+  const button = document.getElementById("safesearchToggleBtn");
+  if (!form || !button) return;
+
+  form.addEventListener("submit", () => {
+    button.disabled = true;
+    button.textContent = "Updating...";
+  });
+}
+
+function fadeFlashMessages() {
+  const messages = document.querySelectorAll(".flash-message");
+  if (!messages.length) return;
+
+  setTimeout(() => {
+    messages.forEach((msg) => msg.classList.add("fade-out"));
+  }, 10000);
+
+  setTimeout(() => {
+    messages.forEach((msg) => msg.remove());
+  }, 10450);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   loadSystemModeHeader();
   initModeSelectorHeader();
+  initSafeSearchButton();
+  fadeFlashMessages();
   setLastRefresh();
 });

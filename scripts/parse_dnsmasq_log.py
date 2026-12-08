@@ -1,416 +1,354 @@
 #!/usr/bin/env python3
+"""
+Parse the dnsmasq query log into the SafeConnect-Pi SQLite database.
+
+Each DNS query becomes one dns_events row: when it happened, which device
+asked, the domain, and whether it was allowed, blocked or (in monitoring mode)
+would have been blocked.
+
+dnsmasq should run with `log-queries=extra`. Every log line then carries the
+query's serial number, so answers are matched to the exact query that caused
+them, even when several devices ask for the same domain at once. Logs without
+serial numbers are still supported, using a best-effort match by domain.
+
+The parser remembers where it stopped (byte offset and file inode) and any
+queries still waiting for an answer, so it can run every minute and survives
+log rotation.
+"""
+from __future__ import annotations
+
 import hashlib
+import os
 import re
-import sqlite3
-import json
-from pathlib import Path
+import sys
 from collections import defaultdict, deque
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
-LOG_PATH = Path("/var/log/dnsmasq.log")
-DB_PATH = BASE_DIR / "data" / "dns_logs.db"
-
-ACTIVE_BLOCKED_DOMAINS_PATH = BASE_DIR / "data" / "active_blocked_domains.json"
-SYSTEM_MODE_PATH = BASE_DIR / "data" / "system_mode.json"
-PARSER_STATE_PATH = BASE_DIR / "data" / "parser_state.json"
-DEFAULT_SYSTEM_MODE = "filtering"
-
-
-
-# Notes:
-# Only handling query/reply/config for now (enough for the PoC).
-# Other dnsmasq lines (forwarded/cached/etc.) are ignored.
-# Regex patterns were tested with a few real lines using regex101.
-
-
-QUERY_RE_TEXT = (
-    r"^(?P<ts>\w+\s+\d+\s+\d+:\d+:\d+)\s+"
-    r"dnsmasq\[\d+\]:\s+"
-    r"query\[(?P<qtype>[A-Z]+)\]\s+"
-    r"(?P<domain>\S+)\s+from\s+"
-    r"(?P<client>\d+\.\d+\.\d+\.\d+)"
+from app.common import (  # noqa: E402
+    DATA_DIR,
+    DB_PATH,
+    connect_db,
+    init_db,
+    load_system_mode,
+    read_json,
+    syslog_to_datetime,
+    to_iso,
+    write_json_atomic,
 )
 
-REPLY_RE_TEXT = (
-    r"^(?P<ts>\w+\s+\d+\s+\d+:\d+:\d+)\s+"
-    r"dnsmasq\[\d+\]:\s+"
-    r"reply\s+(?P<domain>\S+)\s+is\s+(?P<response>\S+)"
+LOG_PATH = Path(os.environ.get("SAFECONNECT_DNSMASQ_LOG", "/var/log/dnsmasq.log"))
+ACTIVE_BLOCKED_DOMAINS_PATH = DATA_DIR / "active_blocked_domains.json"
+PARSER_STATE_PATH = DATA_DIR / "parser_state.json"
+
+# Queries with no answer after this long are dropped from the pending list.
+PENDING_MAX_AGE = timedelta(minutes=10)
+
+BLOCKED_RESPONSES = {"0.0.0.0", "::"}
+
+PREFIX = r"^(?P<ts>\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+dnsmasq\[\d+\]:\s+"
+SERIAL = r"(?:(?P<serial>\d+)\s+(?P<src>\S+)/\d+\s+)?"
+
+QUERY_RE = re.compile(
+    PREFIX + SERIAL + r"query\[(?P<qtype>[A-Za-z0-9]+)\]\s+(?P<domain>\S+)\s+from\s+(?P<client>\S+)"
+)
+ANSWER_RE = re.compile(
+    PREFIX + SERIAL
+    + r"(?P<kind>reply|cached|cached-stale|config|/\S+)\s+(?P<domain>\S+)\s+is\s+(?P<response>.+?)\s*$"
 )
 
-CONFIG_RE_TEXT = (
-    r"^(?P<ts>\w+\s+\d+\s+\d+:\d+:\d+)\s+"
-    r"dnsmasq\[\d+\]:\s+"
-    r"config\s+(?P<domain>\S+)\s+is\s+(?P<response>\S+)"
-)
-
-QUERY_RE = re.compile(QUERY_RE_TEXT)
-REPLY_RE = re.compile(REPLY_RE_TEXT)
-CONFIG_RE = re.compile(CONFIG_RE_TEXT)
-
-# --- Intel / Explainability
+# --- Fallback classification when a domain is not in the saved blocklist metadata
 CATEGORY_RULES = {
-    "adult": [
-        "adult", "porn", "xxx", "sex",
-        "xvideos", "xnxx", "redtube", "youporn", "tube8",
-        "pornhub", "spankbang", "xhamster"
-    ],
-    "gambling": [
-        "bet", "casino", "poker", "gambling", "sportsbook"
-    ],
-    "malware": [
-        "phish", "malware", "exploit", "trojan", "ransom", "botnet"
-    ],
-    "phishing": [
-        "-login", "verify-identity", "suspended-notice",
-        "secure-login-gateway", "wallet-connect", "login-portal",
-        "account-recovery", "password-reset"
-    ],
-    "social media": [
-        "facebook", "instagram", "messenger", "m.facebook",
-        "twitter", "tiktok", "reddit", "linkedin", "snapchat",
-        "whatsapp", "discord", "pinterest", "tumblr"
-    ],
-    "ads/tracking": [
-        "utm_", "gclid", "fbclid", "affid", "msclkid",
-        ".ads.", "/ads/", "ads.", "adserver", "adclick",
-        "marketing", "adservice", "tracker", "telemetry", "analytics"
-    ]
+    "adult": ["porn", "xxx", "xvideos", "xnxx", "redtube", "youporn", "pornhub", "xhamster"],
+    "gambling": ["casino", "poker", "gambling", "sportsbook"],
+    "malware": ["phish", "malware", "trojan", "ransom", "botnet"],
 }
 
-DEFAULT_BLOCK_CATEGORY = "general"
-DEFAULT_BLOCK_REASON = "This domain is blocked by the active SafeConnect protection policy."
-ACTIVE_BLOCK_SOURCE = "SafeConnect protection list"
-
-CATEGORY_EXPLANATIONS = {
-    "adult": "This domain is associated with adult content and is blocked by the active SafeConnect protection policy.",
+CATEGORY_REASONS = {
+    "adult": "This domain is blocked because it appears in an adult-content protection list.",
+    "gambling": "This domain is blocked because it appears in a gambling protection list.",
+    "piracy": "This domain is blocked because it appears in an anti-piracy protection list.",
+    "threat": "This domain is blocked because it appears in a threat intelligence feed.",
+    "scam": "This domain is blocked because it appears in a fake and scam domain protection list.",
     "malware": "This domain is associated with malicious activity and is blocked by the active SafeConnect protection policy.",
-    "phishing": "This domain may be associated with phishing activity and is blocked by the active SafeConnect protection policy.",
-    "gambling": "This domain is related to gambling services and is blocked by the active SafeConnect protection policy.",
-    "social media": "This domain is associated with social media and is blocked by the active SafeConnect protection policy.",
-    "ads/tracking": "This domain is associated with advertising or tracking and is blocked by the active SafeConnect protection policy."
+    "url shortener": "This domain is blocked because it appears in a URL shortener protection list.",
+    "social media": "This domain is blocked because it appears in a social media protection list.",
+    "abused tld": "This domain is blocked because it appears in an abused TLD protection list.",
+    "general": "This domain is blocked because it appears in the general SafeConnect protection list.",
 }
 
-def load_parser_state() -> int:
-    """Return the last processed log line number."""
-    if not PARSER_STATE_PATH.exists():
-        return 0
-
-    try:
-        with PARSER_STATE_PATH.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-        return int(data.get("last_line", 0))
-    except (OSError, json.JSONDecodeError, ValueError, TypeError):
-        return 0
-    
-def save_parser_state(last_line: int) -> None:
-    """Persist the last processed log line number."""
-    PARSER_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    with PARSER_STATE_PATH.open("w", encoding="utf-8") as f:
-        json.dump({"last_line": last_line}, f, indent=2)
-
-def load_system_mode():
-    if not SYSTEM_MODE_PATH.exists():
-        return DEFAULT_SYSTEM_MODE
-
-    try:
-        with SYSTEM_MODE_PATH.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data.get("mode", DEFAULT_SYSTEM_MODE)
-    except Exception:
-        return DEFAULT_SYSTEM_MODE
+DEFAULT_BLOCK_SOURCE = "SafeConnect protection list"
 
 
-def load_active_blocked_domains():
-    """
-    Load blocked domain metadata from the active snapshot file.
+@dataclass
+class PendingQuery:
+    ts: str
+    client: str
+    qtype: str
+    domain: str
 
-    Returns:
-        {
-            "example.com": {
-                "category": "adult",
-                "source": "Adult-content protection list",
-                "source_url": "https://..."
-            }
-        }
-    """
-    if not ACTIVE_BLOCKED_DOMAINS_PATH.exists():
-        return {}
+    def to_list(self):
+        return [self.ts, self.client, self.qtype, self.domain]
 
-    try:
-        with ACTIVE_BLOCKED_DOMAINS_PATH.open("r", encoding="utf-8") as f:
-            data = json.load(f)
 
+# ---------------------------------------------------------------------------
+# Blocklist metadata
+# ---------------------------------------------------------------------------
+
+class BlockIndex:
+    """Looks up a domain (or any parent domain) in the active blocklist."""
+
+    def __init__(self, domains: dict, whitelist=None):
+        self.domains = domains or {}
+        self.whitelist = set(whitelist or [])
+
+    @classmethod
+    def load(cls, path: Path = ACTIVE_BLOCKED_DOMAINS_PATH) -> "BlockIndex":
+        data = read_json(path, default={})
+        if not isinstance(data, dict):
+            return cls({})
         domains = data.get("domains", {})
-        if isinstance(domains, dict):
-            return domains
+        return cls(domains if isinstance(domains, dict) else {}, data.get("whitelist", []))
 
-        return {}
-    except Exception:
-        return {}
-    
-CURRENT_MODE = load_system_mode()
-BLOCKED_DOMAIN_METADATA = load_active_blocked_domains()
+    def _parents(self, domain: str):
+        parts = domain.lower().strip().rstrip(".").split(".")
+        for i in range(len(parts) - 1):
+            yield ".".join(parts[i:])
 
-def find_block_metadata(domain: str):
-    """
-    Find metadata for exact domains or parent domains.
+    def is_whitelisted(self, domain: str) -> bool:
+        return any(p in self.whitelist for p in self._parents(domain))
 
-    Examples:
-    www.123movies.com -> 123movies.com
-    cdn.ads.example.com -> ads.example.com -> example.com
-    """
-    domain = domain.lower().strip().rstrip(".")
+    def find(self, domain: str):
+        """Return metadata if domain or a parent domain is blocked (and not whitelisted)."""
+        if self.is_whitelisted(domain):
+            return None
+        for parent in self._parents(domain):
+            metadata = self.domains.get(parent)
+            if metadata:
+                return metadata
+        return None
 
-    # Exact match
-    metadata = BLOCKED_DOMAIN_METADATA.get(domain)
-    if metadata:
-        return metadata
 
-    # Handle www. prefix
-    if domain.startswith("www."):
-        parent = domain[4:]
-        metadata = BLOCKED_DOMAIN_METADATA.get(parent)
-
-        if metadata:
-            return metadata
-
-    # Walk up subdomains
-    parts = domain.split(".")
-
-    for i in range(1, len(parts) - 1):
-        parent = ".".join(parts[i:])
-        metadata = BLOCKED_DOMAIN_METADATA.get(parent)
-
-        if metadata:
-            return metadata
-
-    return None
-    
-def classify_block_from_metadata(domain: str):
-    """
-    Return (block_category, block_reason, block_source) using saved blocklist metadata
-    when available, otherwise fall back to keyword-based classification.
-    """
-    metadata = find_block_metadata(domain)
-
+def classify_block(domain: str, index: BlockIndex):
+    """Return (category, reason, source) for a blocked domain."""
+    metadata = index.find(domain)
     if metadata:
         category = metadata.get("category", "general")
-        source_label = metadata.get("source", "SafeConnect protection list")
-
-        reason_map = {
-            "adult": "This domain is blocked because it appears in an adult-content protection list.",
-            "gambling": "This domain is blocked because it appears in a gambling protection list.",
-            "piracy": "This domain is blocked because it appears in an anti-piracy protection list.",
-            "threat": "This domain is blocked because it appears in a threat intelligence feed.",
-            "url shortener": "This domain is blocked because it appears in a URL shortener protection list.",
-            "social media": "This domain is blocked because it appears in a social media protection list.",
-            "abused tld": "This domain is blocked because it appears in an abused TLD protection list.",
-            "general": "This domain is blocked because it appears in the general SafeConnect protection list.",
-        }
-
-        block_reason = reason_map.get(
+        return (
             category,
-            "This domain is blocked by the active SafeConnect protection policy."
+            CATEGORY_REASONS.get(category, CATEGORY_REASONS["general"]),
+            metadata.get("source", DEFAULT_BLOCK_SOURCE),
         )
 
-        return category, block_reason, source_label
-
-    return classify_block(domain)
-
-
-def classify_block(domain: str):
-    """
-    Return (block_category, block_reason, block_source) for a blocked domain.
-    """
     d = domain.lower()
-
     for category, keywords in CATEGORY_RULES.items():
-        for kw in keywords:
-            if kw in d:
-                reason = CATEGORY_EXPLANATIONS.get(
-                    category,
-                    "This domain is blocked as part of the SafeConnect Extended Protection list."
-                )
+        if any(kw in d for kw in keywords):
+            return category, CATEGORY_REASONS[category], DEFAULT_BLOCK_SOURCE
 
-                return category, reason, ACTIVE_BLOCK_SOURCE
-            
-    return (
-        DEFAULT_BLOCK_CATEGORY, 
-        DEFAULT_BLOCK_REASON,
-        ACTIVE_BLOCK_SOURCE
-    )
+    return "general", CATEGORY_REASONS["general"], DEFAULT_BLOCK_SOURCE
 
 
-def init_db(conn):
-    # Create the table if it doesn’t exist.
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS dns_events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            timestamp TEXT NOT NULL,
-            client_ip TEXT NOT NULL,
-            query_type TEXT NOT NULL,
-            domain TEXT NOT NULL,
-            action TEXT NOT NULL,
-            response_ip TEXT,
-            event_key TEXT,
-            block_category TEXT,
-            block_reason TEXT,
-            block_source TEXT
-        );
-        """
-    )
-    # Unique index prevents duplicates across repeated parser runs.
-    conn.execute(
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_dns_events_event_key ON dns_events(event_key);"
-    )
+# ---------------------------------------------------------------------------
+# State
+# ---------------------------------------------------------------------------
+
+def load_parser_state() -> dict:
+    data = read_json(PARSER_STATE_PATH, default={})
+    return data if isinstance(data, dict) else {}
+
+
+def save_parser_state(state: dict) -> None:
+    write_json_atomic(PARSER_STATE_PATH, state)
+
+
+# ---------------------------------------------------------------------------
+# Parsing
+# ---------------------------------------------------------------------------
+
+class LogParser:
+    """
+    Turns dnsmasq log lines into events. Feed lines with feed(); completed
+    events are collected in self.events.
+    """
+
+    def __init__(self, mode: str, index: BlockIndex, now: datetime | None = None, pending: dict | None = None):
+        self.mode = mode
+        self.index = index
+        self.now = now or datetime.now()
+        self.events: list[tuple] = []
+
+        pending = pending or {}
+        # Logs with serial numbers: serial -> PendingQuery
+        self.by_serial: dict[str, PendingQuery] = {
+            k: PendingQuery(*v) for k, v in pending.get("by_serial", {}).items()
+        }
+        # Logs without serial numbers: domain -> queue of PendingQuery
+        self.by_domain: dict[str, deque] = defaultdict(deque)
+        for domain, items in pending.get("by_domain", {}).items():
+            self.by_domain[domain].extend(PendingQuery(*v) for v in items)
+
+        # In serial-less logs one query can have several answer lines
+        # (several A records). They arrive together, so remember the last one.
+        self._last_answer_domain = None
+
+    def _timestamp(self, raw_ts: str) -> str | None:
+        parsed = syslog_to_datetime(raw_ts, now=self.now)
+        return to_iso(parsed) if parsed else None
+
+    def feed(self, line: str, key: str) -> None:
+        line = line.strip()
+        if not line:
+            return
+
+        m = QUERY_RE.match(line)
+        if m:
+            self._last_answer_domain = None
+            ts = self._timestamp(m.group("ts"))
+            if ts is None:
+                return
+            query = PendingQuery(ts, m.group("client"), m.group("qtype").upper(), m.group("domain").rstrip(".").lower())
+            serial = m.group("serial")
+            if serial:
+                self.by_serial[serial] = query
+            else:
+                self.by_domain[query.domain].append(query)
+            return
+
+        m = ANSWER_RE.match(line)
+        if not m:
+            # forwarded, validation, DHCP and other lines are not events
+            if " forwarded " not in line:
+                self._last_answer_domain = None
+            return
+
+        domain = m.group("domain").rstrip(".").lower()
+        response = m.group("response").strip()
+        serial = m.group("serial")
+
+        if serial:
+            query = self.by_serial.pop(serial, None)
+            if query is None:
+                return  # extra answer line (several records) or a CNAME target
+        else:
+            if self._last_answer_domain == domain:
+                return  # another record for a query already recorded
+            queue = self.by_domain.get(domain)
+            if not queue:
+                return
+            query = queue.popleft()
+            if not queue:
+                del self.by_domain[domain]
+            self._last_answer_domain = domain
+
+        self._record(query, response, key)
+
+    def _record(self, query: PendingQuery, response: str, key: str) -> None:
+        if response in BLOCKED_RESPONSES:
+            action = "blocked"
+        elif self.mode == "monitoring" and self.index.find(query.domain):
+            action = "would_block"
+        else:
+            action = "allowed"
+
+        category = reason = source = None
+        if action in {"blocked", "would_block"}:
+            category, reason, source = classify_block(query.domain, self.index)
+
+        event_key = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        self.events.append((
+            query.ts, query.client, query.qtype, query.domain, action,
+            response, event_key, category, reason, source,
+        ))
+
+    def pending_state(self) -> dict:
+        """Pending queries to carry over to the next run (old ones are dropped)."""
+        cutoff = to_iso(self.now - PENDING_MAX_AGE)
+        by_serial = {k: q.to_list() for k, q in self.by_serial.items() if q.ts >= cutoff}
+        by_domain = {}
+        for domain, queue in self.by_domain.items():
+            items = [q.to_list() for q in queue if q.ts >= cutoff]
+            if items:
+                by_domain[domain] = items
+        return {"by_serial": by_serial, "by_domain": by_domain}
+
+
+INSERT_SQL = """
+    INSERT OR IGNORE INTO dns_events
+    (timestamp, client_ip, query_type, domain, action, response_ip,
+     event_key, block_category, block_reason, block_source)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+"""
+
+
+def _offset_after_lines(log_path: Path, line_count: int) -> int:
+    """Byte offset just after the first line_count lines (0 if the file is shorter)."""
+    with log_path.open("rb") as f:
+        for _ in range(line_count):
+            if not f.readline():
+                return 0
+        return f.tell()
+
+
+def main(log_path: Path = LOG_PATH, db_path: Path = DB_PATH) -> int:
+    log_path = Path(log_path)
+    if not log_path.exists():
+        print("Log file not found:", log_path)
+        return 1
+
+    stat = log_path.stat()
+    state = load_parser_state()
+    offset = int(state.get("offset", 0) or 0)
+
+    # Upgrade from the older line-number state so existing lines are not re-imported.
+    if "last_line" in state and "inode" not in state:
+        offset = _offset_after_lines(log_path, int(state.get("last_line", 0) or 0))
+        state["inode"] = stat.st_ino
+
+    # A new inode, or a file smaller than where we stopped, means the log was rotated.
+    if state.get("inode") != stat.st_ino or stat.st_size < offset:
+        if state:
+            print("[*] Log rotated or truncated; starting from the beginning.")
+        offset = 0
+
+    parser = LogParser(load_system_mode(), BlockIndex.load(), pending=state.get("pending"))
+
+    with log_path.open("rb") as f:
+        f.seek(offset)
+        while True:
+            line_start = f.tell()
+            raw = f.readline()
+            if not raw:
+                break
+            if not raw.endswith(b"\n"):
+                break  # partial line still being written; read it next time
+            line = raw.decode("utf-8", errors="replace")
+            parser.feed(line, f"{stat.st_ino}|{line_start}|{line.strip()}")
+            offset = f.tell()
+
+    conn = connect_db(db_path)
     try:
-        conn.execute("ALTER TABLE dns_events ADD COLUMN block_source TEXT")
-    except sqlite3.OperationalError:
-        pass
-    conn.commit()
+        init_db(conn)
+        before = conn.total_changes
+        conn.executemany(INSERT_SQL, parser.events)
+        conn.commit()
+        inserted = conn.total_changes - before
+    finally:
+        conn.close()
 
-def main():
-    if not LOG_PATH.exists():
-        print("Log file not found:", LOG_PATH)
-        return
-    print("[*]Reading:", LOG_PATH)
-    print("[*]Writing to DB:", DB_PATH)
+    save_parser_state({
+        "inode": stat.st_ino,
+        "offset": offset,
+        "pending": parser.pending_state(),
+    })
 
-    last_processed_line = load_parser_state()
-    current_line_number = 0
-
-    try:
-        with LOG_PATH.open("r", encoding="utf-8", errors="replace") as f:
-            total_lines = sum(1 for _ in f)
-    except OSError:
-        total_lines = 0
-
-    if total_lines < last_processed_line:
-        print("[*] Log appears to have been rotated/truncated. Resetting parser state.")
-        last_processed_line = 0
-
-    try:
-        conn = sqlite3.connect(DB_PATH)
-    except sqlite3.Error as e:
-        print("Could not open database:", DB_PATH)
-        print("SQLite error:", e)
-        return
-    
-    # Small performance + reliability improvement (useful once dashboard reads while parser writes)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-
-    init_db(conn)
-
-    last_query = defaultdict(deque)  # domain -> (timestamp, client_ip, query_type)
-
-    inserted = 0
-    skipped = 0
-    queries_seen = 0
-    answers_seen = 0
-
-    with LOG_PATH.open("r", encoding="utf-8", errors="replace") as f:
-        for line_number, raw_line in enumerate(f, start=1):
-            current_line_number = line_number
-
-            if line_number <= last_processed_line:
-                continue
-
-            line = raw_line.strip()
-            if not line:
-                continue
-
-            m_query = QUERY_RE.match(line)
-            if m_query:
-                queries_seen += 1
-                ts = m_query.group("ts")
-                qtype = m_query.group("qtype")
-                domain = m_query.group("domain").rstrip(".")
-                client = m_query.group("client")
-
-                last_query[domain].append((ts, client, qtype))
-                continue
-
-            # reply + config are basically the same for this project:
-            # we just care about "<domain> is <ip>"
-            m_reply = REPLY_RE.match(line)
-            m_config = None if m_reply else CONFIG_RE.match(line)
-
-            if m_reply or m_config:
-                answers_seen += 1
-                m2 = m_reply if m_reply else m_config
-
-                domain = m2.group("domain").rstrip(".")
-                response = m2.group("response")
-
-                if domain not in last_query or not last_query[domain]:
-                    skipped += 1
-                    continue
-
-                q_ts, client, qtype = last_query[domain].popleft()
-
-                if response in {"0.0.0.0", "::"}:
-                    action = "blocked"
-                else:
-                    action = "allowed"
-                
-                if ( 
-                    CURRENT_MODE == "monitoring"
-                    and action == "allowed"
-                    and domain in BLOCKED_DOMAIN_METADATA
-                ):
-                    action = "would_block"
-
-                # Build a stable key so re-processing the same log lines doesn't create duplicates.
-                
-                event_key_raw = f"{line_number}|{line}"
-                event_key = hashlib.sha256(event_key_raw.encode("utf-8")).hexdigest()
-
-                # Phase 9: enrich blocked events with category + reason
-                block_category = None
-                block_reason = None
-                block_source = None
-
-                if action in {"blocked", "would_block"}:
-                    block_category, block_reason, block_source = classify_block_from_metadata(domain)
-
-                cur = conn.execute(
-                    """
-                    INSERT OR IGNORE INTO dns_events
-                    (timestamp, client_ip, query_type, domain, action, response_ip, event_key, block_category, block_reason, block_source)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (q_ts, client, qtype, domain, action, response, event_key, block_category, block_reason, block_source),
-                )
-                if cur.rowcount == 1:
-                    inserted += 1
-                else:
-                    skipped += 1  # duplicate ignored
-
-                # Prevent last_query growing indefinitely
-                if not last_query[domain]:
-                    del last_query[domain]
-                continue
-
-            # Everything else is ignored (forwarded/cached/etc.)
-            skipped += 1
-
-    conn.commit()
-    conn.close()
-
-    save_parser_state(current_line_number)
-
-    print("[+] Done")
-    print("Queries seen:", queries_seen)
-    print("Replies/config seen:", answers_seen)
-
-    print(f"Inserted {inserted} events into {DB_PATH} (skipped {skipped} lines)")
-
+    print(f"[+] Parsed {len(parser.events)} events, inserted {inserted} into {db_path}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
-
+    raise SystemExit(main())

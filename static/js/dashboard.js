@@ -1,5 +1,10 @@
 
 "use strict";
+
+function csrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.getAttribute("content") : "";
+}
 // SafeConnect-Pi 
 
 function setLastRefresh() {
@@ -103,7 +108,8 @@ async function updateSystemMode(mode) {
     const res = await fetch("/system-mode", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken()
       },
       body: JSON.stringify({ mode })
     });
@@ -319,7 +325,8 @@ async function resetDnsActivity() {
 
   try {
     const res = await fetch("/admin/reset-dns-overview", {
-      method: "POST"
+      method: "POST",
+      headers: { "X-CSRF-Token": csrfToken() }
     });
 
     const data = await res.json();
