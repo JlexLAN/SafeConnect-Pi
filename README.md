@@ -998,9 +998,7 @@ Possible future work includes:
 
 # Licence
 
-Licence selection is still under consideration.
-
-At present, this repository is provided for educational and demonstration purposes.
+Released under the [MIT Licence](LICENSE).
 
 ---
 
