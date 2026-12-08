@@ -82,3 +82,10 @@ data/active_blocked_domains.json
 data/parser_state.json
 data/top_domains_reset.json
 data/noise_patterns.json
+# Local secrets, settings and runtime state
+data/secret_key
+data/settings.json
+data/device_aliases.json
+data/.deploy.lock
+data/*.tmp
+.pytest_cache/

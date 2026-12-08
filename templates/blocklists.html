@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SafeConnect-Pi Blocklists</title>
 
@@ -136,6 +137,7 @@
                   </td>
                   <td class="col-toggle">
                     <form method="post" action="{{ url_for('blocklist_toggle') }}" class="toggle-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <input type="hidden" name="source" value="{{ item.source }}">
 
                       {% if item.enabled %}
@@ -147,6 +149,7 @@
                   </td>
                   <td class="col-remove">
                     <form method="post" action="{{ url_for('blocklist_remove') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <input type="hidden" name="source" value="{{ item.source }}">
                       <button type="submit" class="remove-btn" title="Remove">🗑️</button>
                     </form>
@@ -164,6 +167,7 @@
 
         <div class="panel-actions panel-actions-form">
           <form method="post" action="{{ url_for('blocklist_add') }}" class="add-entry-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input
               type="url"
               name="source"
@@ -197,6 +201,7 @@
                     <td class="col-domain">{{ item.domain }}</td>
                     <td class="col-toggle">
                       <form method="post" action="{{ url_for('whitelist_toggle') }}" class="toggle-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="entry_id" value="{{ item.id }}">
                         {% if item.enabled %}
                           <button type="submit" class="status-pill status-enabled toggle-pill">Enabled</button>
@@ -207,6 +212,7 @@
                     </td>
                     <td class="col-remove">
                       <form method="post" action="{{ url_for('whitelist_remove') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="entry_id" value="{{ item.id }}">
                         <button type="submit" class="remove-btn" title="Remove">🗑️</button>
                       </form>
@@ -224,6 +230,7 @@
 
           <div class="panel-actions panel-actions-form">
             <form method="post" action="{{ url_for('whitelist_add') }}" class="add-entry-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input
                 type="text"
                 name="domain"
@@ -260,6 +267,7 @@
             </div>
 
             <form method="post" action="{{ url_for('safesearch_toggle') }}" class="safesearch-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="enabled" value="{{ 'false' if safesearch_state.enabled else 'true' }}">
               <button 
                 type="submit"
@@ -272,6 +280,7 @@
 
           <div class="page-actions-global">
             <form method="post" action="{{ url_for('blocklists_apply') }}" class="apply-config-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="action-btn action-btn-primary">
                 Apply / Update Configuration
               </button>
@@ -300,46 +309,6 @@
       <span>&copy; 2026</span>
     </footer>
   </div>
-  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/header.js') }}" defer></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      const messages = document.querySelectorAll(".flash-message");
-
-      if (!messages.length) return;
-
-      setTimeout(() => {
-        messages.forEach((msg) => msg.classList.add("fade-out"));
-      }, 10000);
-
-      setTimeout(() => {
-        messages.forEach((msg) => msg.remove());
-      }, 10450);
-    });
-  </script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      const safeSearchForm = document.querySelector(".safesearch-form");
-      const safeSearchBtn = document.getElementById("safesearchToggleBtn");
-
-      if (safeSearchForm && safeSearchBtn) {
-        safeSearchForm.addEventListener("submit", function () {
-          safeSearchBtn.disabled = true;
-          safeSearchBtn.textContent = "Updating...";
-        });
-      }
-
-      const messages = document.querySelectorAll(".flash-message");
-      if (!messages.length) return;
-
-      setTimeout(() => {
-        messages.forEach((msg) => msg.classList.add("fade-out"));
-      }, 10000);
-
-      setTimeout(() => {
-        messages.forEach((msg) => msg.remove());
-      }, 10450);
-    });
-  </script>
 </body>
 </html>
